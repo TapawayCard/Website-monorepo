@@ -17,7 +17,7 @@ export default function Logo({
   return (
     <img
       src="/logo.png"
-      alt="TapAway"
+      alt="TapAwayCards"
       width={Math.round((height * 470) / 361)}
       height={height}
       className={`inline-block w-auto select-none ${className}`}

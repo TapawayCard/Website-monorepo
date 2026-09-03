@@ -19,13 +19,13 @@ export async function generateMetadata({
   params: { username: string };
 }): Promise<Metadata> {
   const profile = await getProfile(params.username);
-  if (!profile) return { title: "Profile not found · TapAway" };
+  if (!profile) return { title: "Profile not found · TapAwayCards" };
   return {
-    title: `${profile.fullName}${profile.headline ? " · " + profile.headline : ""} · TapAway`,
-    description: profile.bio || `${profile.fullName}'s TapAway digital card.`,
+    title: `${profile.fullName}${profile.headline ? " · " + profile.headline : ""} · TapAwayCards`,
+    description: profile.bio || `${profile.fullName}'s TapAwayCards digital card.`,
     openGraph: {
       title: profile.fullName,
-      description: profile.bio || "TapAway digital card",
+      description: profile.bio || "TapAwayCards digital card",
       images: profile.avatarUrl ? [profile.avatarUrl] : undefined,
     },
   };

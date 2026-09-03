@@ -97,6 +97,8 @@ export const orderItemSchema = z.object({
 
 export const createOrderSchema = z.object({
   items: z.array(orderItemSchema).min(1, "Your cart is empty").max(20),
+  // Optional discount code. Validated + repriced on the server.
+  couponCode: z.string().trim().max(40).optional().or(z.literal("")),
   buyer: z.object({
     name: z.string().trim().min(1, "Name is required").max(80),
     email: z.string().trim().toLowerCase().email("Enter a valid email"),
@@ -124,6 +126,13 @@ export const paymentProofSchema = z.object({
     .min(1, "Please upload your payment screenshot")
     .max(6_000_000)
     .refine((v) => imageDataUrl.test(v), "Please upload a valid image file"),
+});
+
+// Live coupon check from the checkout page: the client sends the cart it has,
+// the server reprices it and resolves the discount.
+export const validateCouponSchema = z.object({
+  code: z.string().trim().min(1, "Enter a coupon code").max(40),
+  items: z.array(orderItemSchema).min(1, "Your cart is empty").max(20),
 });
 
 export const contactSchema = z.object({

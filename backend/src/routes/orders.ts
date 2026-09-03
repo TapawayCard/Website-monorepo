@@ -1,9 +1,18 @@
 import { Router } from "express";
 import { prisma } from "../lib/prisma";
-import { createOrderSchema, paymentProofSchema } from "../lib/validators";
+import {
+  createOrderSchema,
+  paymentProofSchema,
+  validateCouponSchema,
+} from "../lib/validators";
 import { priceCartPaise, CATALOG, UPI_ID, type OrderItem } from "../lib/catalog";
+import { applyCoupon } from "../lib/coupons";
+import { logOrder, logPaymentProof } from "../lib/sheets";
 import { sendMail, notifyEmail, type MailAttachment } from "../lib/mail";
 import { escapeHtml } from "../lib/html";
+
+const countItems = (items: { qty?: number }[]) =>
+  items.reduce((n, it) => n + (it.qty || 1), 0);
 
 export const ordersRouter = Router();
 
@@ -57,6 +66,30 @@ function buildOrderItems(items: any[]): { linesHtml: string; attachments: MailAt
   return { linesHtml, attachments };
 }
 
+/* Live coupon check for the checkout page. The client sends the cart it has;
+   we reprice it here and resolve the discount so the UI can show the new
+   total before the order is created. */
+ordersRouter.post("/validate-coupon", async (req, res) => {
+  const parsed = validateCouponSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid input" });
+  }
+  const { code, items } = parsed.data;
+
+  let subtotalPaise: number;
+  try {
+    subtotalPaise = priceCartPaise(items as OrderItem[]);
+  } catch {
+    return res.status(400).json({ error: "Invalid item in cart" });
+  }
+  if (subtotalPaise <= 0) return res.status(400).json({ error: "Cart total is invalid" });
+
+  const result = applyCoupon(code, subtotalPaise, countItems(items));
+  if (!result.ok) return res.status(400).json({ error: result.error });
+
+  return res.json(result);
+});
+
 /* Create an order (guest or logged-in). Payment is manual UPI: the buyer
    pays UPI_ID directly and then uploads a screenshot as proof. */
 ordersRouter.post("/", async (req, res) => {
@@ -64,19 +97,34 @@ ordersRouter.post("/", async (req, res) => {
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid input" });
   }
-  const { items, buyer, address } = parsed.data;
+  const { items, buyer, address, couponCode } = parsed.data;
 
-  let amountPaise: number;
+  let subtotalPaise: number;
   try {
-    amountPaise = priceCartPaise(items as OrderItem[]);
+    subtotalPaise = priceCartPaise(items as OrderItem[]);
   } catch {
     return res.status(400).json({ error: "Invalid item in cart" });
   }
-  if (amountPaise <= 0) return res.status(400).json({ error: "Cart total is invalid" });
+  if (subtotalPaise <= 0) return res.status(400).json({ error: "Cart total is invalid" });
+
+  // Re-validate the coupon server-side and recompute the discount - never
+  // trust an amount or a "still valid" claim from the client.
+  let discountPaise = 0;
+  let appliedCoupon: string | null = null;
+  if (couponCode && couponCode.trim()) {
+    const result = applyCoupon(couponCode, subtotalPaise, countItems(items));
+    if (!result.ok) return res.status(400).json({ error: result.error });
+    discountPaise = result.discountPaise;
+    appliedCoupon = result.code;
+  }
+  const amountPaise = subtotalPaise - discountPaise;
 
   const order = await prisma.cardOrder.create({
     data: {
       items: items as any,
+      subtotalPaise,
+      discountPaise,
+      couponCode: appliedCoupon,
       amountPaise,
       currency: "INR",
       buyerName: buyer.name,
@@ -93,7 +141,35 @@ ordersRouter.post("/", async (req, res) => {
     },
   });
 
-  return res.json({ orderId: order.id, amountPaise, currency: "INR", upiId: UPI_ID });
+  // Log the order to the Google Sheet (best-effort, never blocks the response).
+  const itemsSummary = items
+    .map((it) => `${CATALOG.cards[it.cardType]?.name ?? it.cardType} x${it.qty || 1}`)
+    .join("; ");
+  const shipTo = `${address.line1}${address.line2 ? ", " + address.line2 : ""}, ${address.city}, ${address.state} ${address.pincode}, ${address.country || "India"}`;
+  void logOrder({
+    id: order.id,
+    buyerName: buyer.name,
+    buyerEmail: buyer.email,
+    buyerPhone: buyer.phone,
+    itemsSummary,
+    totalQty: countItems(items),
+    subtotalPaise,
+    couponCode: appliedCoupon,
+    discountPaise,
+    amountPaise,
+    shipTo,
+    status: "PENDING",
+  }).catch((e) => console.error("[sheets order]", e));
+
+  return res.json({
+    orderId: order.id,
+    subtotalPaise,
+    discountPaise,
+    couponCode: appliedCoupon,
+    amountPaise,
+    currency: "INR",
+    upiId: UPI_ID,
+  });
 });
 
 /* Buyer uploads a screenshot of the UPI payment. We store it and email it to
@@ -119,6 +195,12 @@ ordersRouter.post("/payment-proof", async (req, res) => {
   // Fire off emails (do not block the response on delivery).
   void sendOrderEmails(updated).catch((e) => console.error("[order emails]", e));
 
+  void logPaymentProof({
+    id: updated.id,
+    buyerEmail: updated.buyerEmail,
+    amountPaise: updated.amountPaise,
+  }).catch((e) => console.error("[sheets payment proof]", e));
+
   return res.json({ ok: true, orderId });
 });
 
@@ -131,24 +213,35 @@ async function sendOrderEmails(order: any) {
   const buyerName = escapeHtml(order.buyerName);
   const buyerEmail = escapeHtml(order.buyerEmail);
   const buyerPhone = escapeHtml(order.buyerPhone);
+  const subtotalPaise = order.subtotalPaise ?? order.amountPaise;
+  const discountPaise = order.discountPaise ?? 0;
   const total = rupees(order.amountPaise);
   const ref = order.id.slice(-8).toUpperCase();
 
+  // Only break the total into subtotal / discount / total lines when a coupon
+  // was actually applied; otherwise keep the single-line total as before.
+  const totalsHtml =
+    discountPaise > 0
+      ? `<strong>Subtotal:</strong> ${rupees(subtotalPaise)}<br/>
+         <strong>Discount${order.couponCode ? ` (${escapeHtml(order.couponCode)})` : ""}:</strong> -${rupees(discountPaise)}<br/>
+         <strong>Total:</strong> ${total}`
+      : `<strong>Total:</strong> ${total}`;
+
   await sendMail({
     to: order.buyerEmail,
-    subject: `We've received your TapAway order (#${ref})`,
+    subject: `We've received your TapAwayCards order (#${ref})`,
     html: `
       <div style="font-family:system-ui,Arial,sans-serif;max-width:520px">
         <h2 style="color:#1e7bb4">Thank you, ${buyerName}!</h2>
         <p>We've received your order and payment screenshot. Our team is verifying the
            payment now and will confirm by email shortly - production starts right after.</p>
         <p><strong>Order:</strong> #${ref}<br/>
-           <strong>Total:</strong> ${total}</p>
+           ${totalsHtml}</p>
         <p><strong>Items</strong></p>
         <ul>${linesHtml}</ul>
         <p><strong>Shipping to</strong><br/>${address}</p>
         <p style="color:#667">Estimated delivery: 5 to 10 business days after confirmation.</p>
-        <p style="color:#99a">Tap once. Connect instantly. Stay updated forever.<br/>TapAway</p>
+        <p style="color:#99a">Tap once. Connect instantly. Stay updated forever.<br/>TapAwayCards</p>
       </div>`,
     attachments,
   });
@@ -168,13 +261,13 @@ async function sendOrderEmails(order: any) {
     subject: `New order #${ref} from ${order.buyerName} - verify payment`,
     html: `
       <div style="font-family:system-ui,Arial,sans-serif;max-width:560px">
-        <h2>New TapAway order - payment proof attached</h2>
+        <h2>New TapAwayCards order - payment proof attached</h2>
         <p>Order <strong>#${ref}</strong> has been placed for <strong>${buyerName}</strong>.
            Please check the attached payment screenshot against the UPI app for <strong>${UPI_ID}</strong>
            before starting production.</p>
         <p><strong>Deliver to:</strong> ${address}</p>
         <p><strong>Contact:</strong> ${buyerEmail} · ${buyerPhone}</p>
-        <p><strong>Total:</strong> ${total}</p>
+        <p>${totalsHtml}</p>
         <p><strong>Items</strong></p>
         <ul>${linesHtml}</ul>
       </div>`,

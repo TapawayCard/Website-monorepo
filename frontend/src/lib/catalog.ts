@@ -27,11 +27,11 @@ export const CARDS: Card[] = [
     name: "Classic Card",
     pricePaise: 39900,
     variant: "standard",
-    tagline: "Our signature deep navy card with the TapAway logo on both sides.",
+    tagline: "Our signature deep navy card with the TapAwayCards logo on both sides.",
     features: [
       "NFC enabled",
       "Deep navy blue colourway",
-      "TapAway logo on both sides",
+      "TapAwayCards logo on both sides",
       "Digital profile & unlimited updates",
       "QR code backup",
     ],

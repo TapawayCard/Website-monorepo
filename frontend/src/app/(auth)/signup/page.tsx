@@ -57,7 +57,7 @@ export default function SignupPage() {
           Create your <span className="accent-serif">identity.</span>
         </>
       }
-      subtitle="Set up your account, then claim your TapAway link."
+      subtitle="Set up your account, then claim your TapAwayCards link."
       footer={
         <>
           Already have an account?{" "}

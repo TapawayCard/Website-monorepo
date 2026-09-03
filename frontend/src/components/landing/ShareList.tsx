@@ -21,7 +21,7 @@ export default function ShareList() {
                 <span className="accent-serif">Your info</span> evolves.
               </h2>
               <p className="mt-5 max-w-lg text-lg text-muted">
-                Unlike traditional business cards, TapAway lets you update your
+                Unlike traditional business cards, TapAwayCards lets you update your
                 information anytime. One card for years.
               </p>
             </div>

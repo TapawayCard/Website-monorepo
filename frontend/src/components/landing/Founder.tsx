@@ -11,7 +11,7 @@ export default function Founder() {
             <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-brand-sky/20 blur-3xl" />
             <p className="eyebrow">Meet the founder</p>
             <blockquote className="mx-auto mt-6 max-w-2xl text-2xl font-medium leading-snug sm:text-3xl">
-              TapAway was created with a vision to eliminate paper business cards
+              TapAwayCards was created with a vision to eliminate paper business cards
               and bring networking into the{" "}
               <span className="accent-serif gradient-text">digital era.</span>
             </blockquote>

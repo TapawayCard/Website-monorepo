@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import LegalLayout from "@/components/store/LegalLayout";
 
 export const metadata: Metadata = {
-  title: "Terms & Conditions | TapAway",
-  description: "The terms that govern your use of TapAway products and services.",
+  title: "Terms & Conditions | TapAwayCards",
+  description: "The terms that govern your use of TapAwayCards products and services.",
 };
 
 const H = ({ children }: { children: React.ReactNode }) => (
@@ -14,7 +14,7 @@ export default function TermsPage() {
   return (
     <LegalLayout title="Terms & Conditions" updated="13 August 2026">
       <p>
-        These Terms &amp; Conditions govern your access to and use of the TapAway
+        These Terms &amp; Conditions govern your access to and use of the TapAwayCards
         website, NFC cards and digital profile services (the &quot;Services&quot;). By
         placing an order or creating an account, you agree to these terms. Please
         read them carefully.
@@ -22,7 +22,7 @@ export default function TermsPage() {
 
       <H>1. The products</H>
       <p>
-        TapAway sells NFC-enabled visiting cards linked to a digital profile that
+        TapAwayCards sells NFC-enabled visiting cards linked to a digital profile that
         you control. Card designs, colours, finishes and printing are produced to
         the specifications you select at checkout. Product images on the site are
         representative and small variations in colour or finish may occur.
@@ -60,7 +60,7 @@ export default function TermsPage() {
 
       <H>6. Digital profile and acceptable use</H>
       <p>
-        Your TapAway profile must not be used for unlawful, misleading or harmful
+        Your TapAwayCards profile must not be used for unlawful, misleading or harmful
         content. We may suspend a profile that violates these terms or applicable
         law. You are responsible for keeping your account credentials secure.
       </p>
@@ -75,7 +75,7 @@ export default function TermsPage() {
 
       <H>8. Limitation of liability</H>
       <p>
-        To the maximum extent permitted by law, TapAway is not liable for indirect
+        To the maximum extent permitted by law, TapAwayCards is not liable for indirect
         or consequential losses. Our total liability for any claim is limited to the
         amount you paid for the relevant order.
       </p>
@@ -88,7 +88,7 @@ export default function TermsPage() {
 
       <H>10. Contact</H>
       <p>
-        Questions about these terms? Email us at support@tapaway.in.
+        Questions about these terms? Email us at aaryansaiyed5@gmail.com.
       </p>
 
       <p className="text-xs text-white/40">

@@ -5,7 +5,7 @@ import Link from "next/link";
 import Logo from "@/components/ui/Logo";
 
 const links = [
-  { href: "#why", label: "Why TapAway" },
+  { href: "#why", label: "Why TapAwayCards" },
   { href: "#how", label: "How it works" },
   { href: "#cards", label: "Cards" },
   { href: "#pricing", label: "Pricing" },

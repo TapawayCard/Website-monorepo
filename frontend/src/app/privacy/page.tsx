@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import LegalLayout from "@/components/store/LegalLayout";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy | TapAway",
-  description: "How TapAway collects, uses and protects your personal information.",
+  title: "Privacy Policy | TapAwayCards",
+  description: "How TapAwayCards collects, uses and protects your personal information.",
 };
 
 const H = ({ children }: { children: React.ReactNode }) => (
@@ -14,7 +14,7 @@ export default function PrivacyPage() {
   return (
     <LegalLayout title="Privacy Policy" updated="13 August 2026">
       <p>
-        This Privacy Policy explains how TapAway collects, uses, shares and protects
+        This Privacy Policy explains how TapAwayCards collects, uses, shares and protects
         your personal information when you use our website, cards and digital
         profile services.
       </p>
@@ -39,13 +39,13 @@ export default function PrivacyPage() {
       <H>3. Payments</H>
       <p>
         Payments are handled by Razorpay. Your payment card and banking details are
-        processed by them under their own privacy terms; TapAway does not store your
+        processed by them under their own privacy terms; TapAwayCards does not store your
         full payment credentials.
       </p>
 
       <H>4. Your public profile</H>
       <p>
-        Information you add to your TapAway profile is intended to be shared publicly
+        Information you add to your TapAwayCards profile is intended to be shared publicly
         at your profile URL when someone taps your card or scans your QR code. Only
         add details you are comfortable sharing. You can edit or remove them at any
         time from your dashboard.
@@ -77,7 +77,7 @@ export default function PrivacyPage() {
       <p>
         You may request access to, correction of, or deletion of your personal
         information, and you may withdraw consent at any time. To exercise these
-        rights, email us at support@tapaway.in.
+        rights, email us at aaryansaiyed5@gmail.com.
       </p>
 
       <H>9. Children</H>
@@ -88,7 +88,7 @@ export default function PrivacyPage() {
 
       <H>10. Contact</H>
       <p>
-        For any privacy questions or requests, contact support@tapaway.in.
+        For any privacy questions or requests, contact aaryansaiyed5@gmail.com.
       </p>
 
       <p className="text-xs text-white/40">

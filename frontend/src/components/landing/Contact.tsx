@@ -53,9 +53,9 @@ export default function Contact() {
             </p>
 
             <div className="mt-8 space-y-3">
-              <a href="mailto:support@tapaway.in" className="glass flex items-center gap-3 rounded-2xl px-4 py-3 text-sm">
+              <a href="mailto:aaryansaiyed5@gmail.com" className="glass flex items-center gap-3 rounded-2xl px-4 py-3 text-sm">
                 <Mail className="h-5 w-5 text-brand-sky" />
-                support@tapaway.in
+                aaryansaiyed5@gmail.com
               </a>
               <a
                 href="https://wa.me/919820117283"

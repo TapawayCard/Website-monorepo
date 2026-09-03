@@ -22,18 +22,18 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: "TapAway | Your Identity. One Tap Away.",
+  title: "TapAwayCards | Your Identity. One Tap Away.",
   description:
     "NFC-powered digital visiting cards. Share your contact info, socials, portfolio and more with a single tap. Smart. Sustainable. Professional.",
   keywords: [
     "NFC business card",
     "digital visiting card",
-    "TapAway",
+    "TapAwayCards",
     "smart card",
     "digital identity",
   ],
   openGraph: {
-    title: "TapAway | Your Identity. One Tap Away.",
+    title: "TapAwayCards | Your Identity. One Tap Away.",
     description:
       "NFC-powered digital visiting cards. No paper. No reprinting. No outdated information.",
     type: "website",

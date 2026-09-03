@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { contactSchema } from "../lib/validators";
 import { sendMail, notifyEmail } from "../lib/mail";
+import { logContact } from "../lib/sheets";
 import { escapeHtml } from "../lib/html";
 
 export const contactRouter = Router();
@@ -31,6 +32,10 @@ contactRouter.post("/", async (req, res) => {
         <p>${safeMessage}</p>
       </div>`,
   }).catch((e) => console.error("[contact email]", e));
+
+  void logContact({ name, email, phone, message }).catch((e) =>
+    console.error("[sheets contact]", e)
+  );
 
   return res.json({ ok: true });
 });

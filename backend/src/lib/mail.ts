@@ -25,7 +25,7 @@ export async function sendMail(opts: {
   attachments?: MailAttachment[];
 }) {
   const apiKey = process.env.RESEND_API_KEY;
-  const from = process.env.MAIL_FROM || "TapAway <no-reply@tapawaycard.com>";
+  const from = process.env.MAIL_FROM || "TapAwayCards <no-reply@tapawaycard.com>";
   if (!apiKey) {
     console.log(`[mail:skipped] to=${opts.to} subject="${opts.subject}" (RESEND_API_KEY not configured)`);
     return;
@@ -54,4 +54,4 @@ export async function sendMail(opts: {
 }
 
 export const notifyEmail = () =>
-  process.env.TAPAWAY_NOTIFY_EMAIL || "support@tapaway.in";
+  process.env.TAPAWAY_NOTIFY_EMAIL || "aaryansaiyed5@gmail.com";

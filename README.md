@@ -73,8 +73,37 @@ docker run --name tapaway-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=tapawa
 | PUT | `/me/links` | Bearer | Replace the set of links |
 | GET | `/profiles/:username` | — | Public profile (counts a view) |
 | POST | `/contact` | — | Contact-form submissions |
+| POST | `/orders` | optional Bearer | Create a card order (accepts an optional `couponCode`) |
+| POST | `/orders/validate-coupon` | — | Reprice the cart with a coupon code, returns the discount |
+| POST | `/orders/payment-proof` | — | Attach the UPI payment screenshot, triggers order emails |
 
 The frontend's matching proxy routes live in `frontend/src/app/api/*`.
+
+---
+
+## Google Sheets logging (optional)
+
+Every **signup**, **order**, **payment-proof upload** and **contact enquiry** is
+also appended as a row to a Google Sheet, in addition to the database/email.
+It's driven by `backend/src/lib/sheets.ts` and is entirely optional — with the
+`GOOGLE_*` env vars unset the app logs `[sheets:skipped]` and carries on.
+
+Tabs written: `Registrations`, `Orders`, `PaymentProofs`, `Contact`.
+
+**Setup**
+
+1. [Google Cloud Console](https://console.cloud.google.com/) → create or pick a
+   project → **APIs & Services → Enable APIs** → enable **Google Sheets API**.
+2. **APIs & Services → Credentials → Create credentials → Service account.**
+   Then open it → **Keys → Add key → Create new key → JSON**, and download it.
+3. From that JSON, set in the backend env (`.env` locally, Railway variables in
+   prod): `GOOGLE_SHEETS_ID` (the id in the sheet URL between `/d/` and `/edit`),
+   `GOOGLE_SERVICE_ACCOUNT_EMAIL` (`client_email`), `GOOGLE_PRIVATE_KEY`
+   (`private_key` — keep the `\n` sequences).
+4. Open the Sheet → **Share** → add the service-account email as an **Editor**.
+   (The sheet can stay otherwise restricted; only that account needs access.)
+5. Run `npm run sheets:init` in `backend/` once to create the tabs and header
+   rows. New activity then lands in the sheet automatically.
 
 ---
 
@@ -84,7 +113,7 @@ The frontend's matching proxy routes live in `frontend/src/app/api/*`.
 
 1. **New Project → Provision PostgreSQL.**
 2. **New → Deploy from GitHub repo**, and set the service's **Root Directory** to `backend`.
-3. Add env vars: `DATABASE_URL` (reference the Postgres plugin), `AUTH_SECRET`, `CORS_ORIGIN=https://your-frontend-domain`, plus `RESEND_API_KEY`/`MAIL_FROM`/`TAPAWAY_NOTIFY_EMAIL` for order/contact emails (see `backend/.env.example`). `PORT` is provided by Railway. Mail goes over the Resend HTTP API rather than SMTP - raw SMTP to Gmail gets silently dropped from Railway's network.
+3. Add env vars: `DATABASE_URL` (reference the Postgres plugin), `AUTH_SECRET`, `CORS_ORIGIN=https://your-frontend-domain`, plus `RESEND_API_KEY`/`MAIL_FROM`/`TAPAWAY_NOTIFY_EMAIL` for order/contact emails, and optionally `GOOGLE_SHEETS_ID`/`GOOGLE_SERVICE_ACCOUNT_EMAIL`/`GOOGLE_PRIVATE_KEY` for Google Sheets logging (see `backend/.env.example`). `PORT` is provided by Railway. Mail goes over the Resend HTTP API rather than SMTP - raw SMTP to Gmail gets silently dropped from Railway's network.
 4. Railway builds with `npm run build` and starts with `prisma migrate deploy && npm run start` (see `backend/railway.json`) — this applies `prisma/migrations` automatically on every deploy, so no manual DB step is needed.
 
 ### Frontend → Vercel
@@ -105,3 +134,4 @@ The frontend's matching proxy routes live in `frontend/src/app/api/*`.
 - **Brand colours** — `frontend/tailwind.config.ts`.
 - **Card artwork** — `frontend/src/components/ui/TapCard.tsx`.
 - **Data model** — `backend/prisma/schema.prisma` (a `CardOrder` model is ready for when you add checkout/payments).
+- **Coupon codes** — `backend/src/lib/coupons.ts` is the source of truth (5 codes ship by default: `TAPAWAY10`, `WELCOME15`, `FLAT100`, `BULK25`, `FOUNDER50`). Edit the `COUPONS` map to add/change codes, discounts, and minimums. The discount is always recomputed server-side on `/orders/validate-coupon` and again on `/orders`, and the discounted total flows through to the UPI QR, the buyer email, and the team email.

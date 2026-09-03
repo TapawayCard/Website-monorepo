@@ -54,5 +54,5 @@ app.use(
 
 const port = Number(process.env.PORT) || 4000;
 app.listen(port, () => {
-  console.log(`TapAway API listening on :${port}`);
+  console.log(`TapAwayCards API listening on :${port}`);
 });

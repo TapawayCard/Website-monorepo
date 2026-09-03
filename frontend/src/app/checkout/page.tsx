@@ -49,8 +49,17 @@ export default function CheckoutPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
+  const [coupon, setCoupon] = useState("");
+  const [applied, setApplied] = useState<
+    { code: string; label: string; discountPaise: number; totalPaise: number } | null
+  >(null);
+  const [couponBusy, setCouponBusy] = useState(false);
+  const [couponMsg, setCouponMsg] = useState("");
+
   const [orderId, setOrderId] = useState("");
   const [amountPaise, setAmountPaise] = useState(0);
+  const [savedPaise, setSavedPaise] = useState(0);
+  const [savedCoupon, setSavedCoupon] = useState("");
   const [qr, setQr] = useState("");
   const [copied, setCopied] = useState(false);
   const [proofData, setProofData] = useState<string | undefined>();
@@ -61,10 +70,57 @@ export default function CheckoutPage() {
     setF((p) => ({ ...p, [k]: e.target.value }));
 
   const upiLink = orderId
-    ? `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent("TapAway")}&am=${(amountPaise / 100).toFixed(2)}&cu=INR&tn=${encodeURIComponent(
-        `TapAway order ${orderId.slice(-8).toUpperCase()}`
+    ? `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent("TapAwayCards")}&am=${(amountPaise / 100).toFixed(2)}&cu=INR&tn=${encodeURIComponent(
+        `TapAwayCards order ${orderId.slice(-8).toUpperCase()}`
       )}`
     : "";
+
+  /* Ask the backend to reprice the current cart with a code and return the
+     authoritative discount. Returns null for an empty code, throws on a bad one. */
+  async function validateCoupon(raw: string) {
+    const code = raw.trim().toUpperCase();
+    if (!code) return null;
+    const res = await fetch("/api/orders/validate-coupon", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code, items }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Could not check that coupon");
+    return data as {
+      code: string; label: string;
+      subtotalPaise: number; discountPaise: number; totalPaise: number;
+    };
+  }
+
+  async function onApplyCoupon() {
+    setCouponMsg("");
+    setError("");
+    if (!coupon.trim()) return;
+    setCouponBusy(true);
+    try {
+      const data = await validateCoupon(coupon);
+      if (data) {
+        setApplied({
+          code: data.code, label: data.label,
+          discountPaise: data.discountPaise, totalPaise: data.totalPaise,
+        });
+        setCoupon(data.code);
+        setCouponMsg(`${data.code} applied — ${data.label}.`);
+      }
+    } catch (err) {
+      setApplied(null);
+      setCouponMsg(err instanceof Error ? err.message : "Could not check that coupon");
+    } finally {
+      setCouponBusy(false);
+    }
+  }
+
+  function removeCoupon() {
+    setApplied(null);
+    setCoupon("");
+    setCouponMsg("");
+  }
 
   async function createOrder(e: React.FormEvent) {
     e.preventDefault();
@@ -73,11 +129,26 @@ export default function CheckoutPage() {
     if (items.length === 0) return setError("Your cart is empty.");
     setBusy(true);
     try {
+      // Re-check the coupon right before ordering so a stale/invalid code is
+      // caught here rather than silently dropped.
+      let couponCode: string | undefined;
+      if (coupon.trim()) {
+        const data = await validateCoupon(coupon);
+        if (data) {
+          couponCode = data.code;
+          setApplied({
+            code: data.code, label: data.label,
+            discountPaise: data.discountPaise, totalPaise: data.totalPaise,
+          });
+        }
+      }
+
       const res = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           items,
+          couponCode,
           buyer: { name: f.name, email: f.email, phone: f.phone },
           address: {
             line1: f.line1, line2: f.line2, city: f.city,
@@ -91,9 +162,11 @@ export default function CheckoutPage() {
 
       setOrderId(order.orderId);
       setAmountPaise(order.amountPaise);
+      setSavedPaise(order.discountPaise || 0);
+      setSavedCoupon(order.couponCode || "");
 
-      const link = `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent("TapAway")}&am=${(order.amountPaise / 100).toFixed(2)}&cu=INR&tn=${encodeURIComponent(
-        `TapAway order ${order.orderId.slice(-8).toUpperCase()}`
+      const link = `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent("TapAwayCards")}&am=${(order.amountPaise / 100).toFixed(2)}&cu=INR&tn=${encodeURIComponent(
+        `TapAwayCards order ${order.orderId.slice(-8).toUpperCase()}`
       )}`;
       const qrDataUrl = await QRCode.toDataURL(link, { width: 320, margin: 2, color: { dark: "#0a1024", light: "#ffffff" } });
       setQr(qrDataUrl);
@@ -140,7 +213,10 @@ export default function CheckoutPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Could not submit your payment proof");
       clear();
-      router.push(`/checkout/success?order=${orderId}`);
+      const q = new URLSearchParams({ order: orderId, paid: String(amountPaise) });
+      if (savedPaise > 0) q.set("saved", String(savedPaise));
+      if (savedCoupon) q.set("coupon", savedCoupon);
+      router.push(`/checkout/success?${q.toString()}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
       setBusy(false);
@@ -245,9 +321,70 @@ export default function CheckoutPage() {
                     </div>
                   ))}
                 </div>
-                <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-4 text-lg font-bold">
-                  <span>Total</span>
-                  <span>{rupees(subtotalPaise)}</span>
+                {/* coupon code */}
+                <div className="mt-4 border-t border-white/10 pt-4">
+                  {applied ? (
+                    <div className="flex items-start justify-between gap-3 text-sm">
+                      <span className="text-brand-sky">
+                        {applied.code} applied
+                        <span className="block text-xs text-white/40">{applied.label}</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={removeCoupon}
+                        className="shrink-0 text-white/40 hover:text-red-300"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex gap-2">
+                      <input
+                        className="field"
+                        placeholder="Coupon code"
+                        value={coupon}
+                        onChange={(e) => setCoupon(e.target.value.toUpperCase())}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            onApplyCoupon();
+                          }
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={onApplyCoupon}
+                        disabled={couponBusy || !coupon.trim()}
+                        className="shrink-0 rounded-full border border-white/15 px-4 py-2 text-sm font-medium text-white/85 hover:text-white disabled:opacity-50"
+                      >
+                        {couponBusy ? "…" : "Apply"}
+                      </button>
+                    </div>
+                  )}
+                  {couponMsg && (
+                    <p className={`mt-1.5 text-xs ${applied ? "text-brand-sky" : "text-red-400"}`}>
+                      {couponMsg}
+                    </p>
+                  )}
+                </div>
+
+                <div className="mt-4 space-y-1.5 border-t border-white/10 pt-4">
+                  {applied && (
+                    <>
+                      <div className="flex items-center justify-between text-sm text-white/60">
+                        <span>Subtotal</span>
+                        <span>{rupees(subtotalPaise)}</span>
+                      </div>
+                      <div className="flex items-center justify-between text-sm text-brand-sky">
+                        <span>Discount ({applied.code})</span>
+                        <span>−{rupees(applied.discountPaise)}</span>
+                      </div>
+                    </>
+                  )}
+                  <div className="flex items-center justify-between text-lg font-bold">
+                    <span>Total</span>
+                    <span>{rupees(applied ? applied.totalPaise : subtotalPaise)}</span>
+                  </div>
                 </div>
                 <button type="submit" disabled={busy} className="btn-primary mt-6 w-full disabled:opacity-60">
                   {busy ? "Please wait…" : "Continue to payment"}
@@ -264,6 +401,11 @@ export default function CheckoutPage() {
             <div className="rounded-3xl border border-white/10 bg-white/5 p-6 text-center">
               <h2 className="text-sm font-semibold">Pay via UPI</h2>
               <p className="mt-1 text-3xl font-bold text-brand-sky">{rupees(amountPaise)}</p>
+              {savedPaise > 0 && (
+                <p className="mt-1 text-xs text-brand-sky">
+                  {savedCoupon ? `${savedCoupon} applied — ` : ""}you saved {rupees(savedPaise)}
+                </p>
+              )}
 
               {qr && (
                 <div className="mx-auto mt-4 w-fit rounded-2xl bg-white p-3">

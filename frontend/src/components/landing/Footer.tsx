@@ -28,7 +28,7 @@ export default function Footer() {
                 Explore
               </h4>
               <ul className="mt-4 space-y-2 text-sm text-white/75">
-                <li><a href="#why" className="hover:text-white">Why TapAway</a></li>
+                <li><a href="#why" className="hover:text-white">Why TapAwayCards</a></li>
                 <li><a href="#how" className="hover:text-white">How it works</a></li>
                 <li><a href="#cards" className="hover:text-white">Cards</a></li>
                 <li><a href="#pricing" className="hover:text-white">Pricing</a></li>
@@ -40,7 +40,7 @@ export default function Footer() {
                 Contact
               </h4>
               <ul className="mt-4 space-y-2 text-sm text-white/75">
-                <li><a href="mailto:support@tapaway.in" className="hover:text-white">support@tapaway.in</a></li>
+                <li><a href="mailto:aaryansaiyed5@gmail.com" className="hover:text-white">aaryansaiyed5@gmail.com</a></li>
                 <li>
                   <a href="https://wa.me/919820117283" target="_blank" rel="noopener noreferrer" className="hover:text-white">
                     WhatsApp: +91 98201 17283
@@ -52,7 +52,7 @@ export default function Footer() {
           </div>
 
           <div className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-6 text-xs text-white/45 sm:flex-row">
-            <p>© {new Date().getFullYear()} TapAway. All rights reserved.</p>
+            <p>© {new Date().getFullYear()} Tapawaycard. All rights reserved. · Founded by Aaryan Saiyed.</p>
             <div className="flex flex-wrap items-center gap-4">
               <Link href="/terms" className="hover:text-white">Terms &amp; Conditions</Link>
               <Link href="/privacy" className="hover:text-white">Privacy Policy</Link>

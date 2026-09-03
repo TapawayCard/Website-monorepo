@@ -125,7 +125,7 @@ function buildVCard(p: PublicProfileData, profileUrl: string) {
     else lines.push(`ADR;TYPE=WORK:;;${esc(p.location)};;;;`);
   }
 
-  addLabelledUrl("TapAway Profile", profileUrl);
+  addLabelledUrl("TapAwayCards Profile", profileUrl);
 
   if (p.bio) lines.push(`NOTE:${esc(p.bio)}`);
 

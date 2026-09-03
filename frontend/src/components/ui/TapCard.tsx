@@ -81,7 +81,7 @@ export default function TapCard({
       >
         <img
           src="/logo.png"
-          alt="TapAway"
+          alt="TapAwayCards"
           className={`select-none drop-shadow-[0_4px_18px_rgba(0,0,0,0.4)] ${
             personalised ? "w-full" : "w-[46%] max-w-[210px]"
           }`}

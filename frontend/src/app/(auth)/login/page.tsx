@@ -75,7 +75,7 @@ export default function LoginPage() {
       subtitle="Log in to manage your digital identity."
       footer={
         <>
-          New to TapAway?{" "}
+          New to TapAwayCards?{" "}
           <Link href="/signup" className="font-semibold text-brand-sky hover:underline">
             Create an account
           </Link>

@@ -37,7 +37,7 @@ export default function LegalLayout({
           <Link href="/privacy" className="hover:text-white">Privacy Policy</Link>
           <Link href="/" className="hover:text-white">Home</Link>
         </div>
-        <p className="mt-3">© {new Date().getFullYear()} TapAway. All rights reserved.</p>
+        <p className="mt-3">© {new Date().getFullYear()} Tapawaycard. All rights reserved. · Founded by Aaryan Saiyed.</p>
       </footer>
     </div>
   );

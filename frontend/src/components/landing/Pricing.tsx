@@ -20,7 +20,7 @@ export default function Pricing() {
           <p className="eyebrow">Cards & pricing</p>
           <h2 className="mt-3 text-4xl font-bold tracking-tight sm:text-5xl">
             Choose your{" "}
-            <span className="accent-serif">TapAway</span> card.
+            <span className="accent-serif">TapAwayCards</span> card.
           </h2>
           <p className="mt-4 max-w-2xl text-lg text-muted">
             Every card comes with NFC technology and a personal digital profile.

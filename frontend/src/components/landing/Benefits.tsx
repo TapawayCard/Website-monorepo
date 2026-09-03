@@ -25,14 +25,14 @@ export default function Benefits() {
     <section id="why" className="relative px-6 py-28">
       <div className="mx-auto max-w-6xl">
         <Reveal>
-          <p className="eyebrow">Why TapAway</p>
+          <p className="eyebrow">Why TapAwayCards</p>
           <h2 className="mt-3 max-w-2xl text-4xl font-bold leading-tight tracking-tight sm:text-5xl">
             Paper cards get lost.{" "}
             <span className="accent-serif">Yours</span> never goes out of date.
           </h2>
           <p className="mt-5 max-w-2xl text-lg text-muted">
             Traditional business cards are often lost, thrown away, or become
-            outdated. TapAway is a smarter way to connect. With a single tap,
+            outdated. TapAwayCards is a smarter way to connect. With a single tap,
             your clients and connections access your live digital profile.
           </p>
         </Reveal>

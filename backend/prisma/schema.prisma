@@ -80,10 +80,14 @@ model CardOrder {
   id       String      @id @default(cuid())
   status   OrderStatus @default(PENDING)
 
-  // Cart snapshot (array of configured items) + computed amount.
-  items       Json
-  amountPaise Int
-  currency    String @default("INR")
+  // Cart snapshot (array of configured items) + computed amounts.
+  // amountPaise is the final charged amount (subtotal minus any coupon discount).
+  items         Json
+  subtotalPaise Int     @default(0)
+  discountPaise Int     @default(0)
+  couponCode    String?
+  amountPaise   Int
+  currency      String  @default("INR")
 
   // Buyer details (guest checkout supported, so userId is optional).
   buyerName  String

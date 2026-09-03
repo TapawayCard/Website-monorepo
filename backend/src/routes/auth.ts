@@ -5,6 +5,7 @@ import { signToken } from "../lib/jwt";
 import { signupSchema, loginSchema, forgotPasswordSchema, resetPasswordSchema } from "../lib/validators";
 import { generateResetToken, hashResetToken, RESET_TOKEN_TTL_MS } from "../lib/resetToken";
 import { sendMail } from "../lib/mail";
+import { logRegistration } from "../lib/sheets";
 
 export const authRouter = Router();
 
@@ -32,6 +33,15 @@ authRouter.post("/signup", async (req, res) => {
       profile: { create: { username, fullName, email, phone: phone || null } },
     },
   });
+
+  // Log the new registration to the Google Sheet (best-effort, never blocks).
+  void logRegistration({
+    fullName,
+    email,
+    phone: phone || null,
+    username,
+    userId: user.id,
+  }).catch((e) => console.error("[sheets registration]", e));
 
   const token = await signToken({ uid: user.id, email: user.email });
   return res.status(201).json({ token, username });
@@ -78,11 +88,11 @@ authRouter.post("/forgot-password", async (req, res) => {
 
     void sendMail({
       to: user.email,
-      subject: "Reset your TapAway password",
+      subject: "Reset your TapAwayCards password",
       html: `
         <div style="font-family:system-ui,Arial,sans-serif;max-width:480px">
           <h2 style="color:#1e7bb4">Reset your password</h2>
-          <p>We received a request to reset your TapAway password. This link expires in 1 hour.</p>
+          <p>We received a request to reset your TapAwayCards password. This link expires in 1 hour.</p>
           <p><a href="${resetLink}" style="display:inline-block;margin-top:8px;padding:10px 20px;background:#1e7bb4;color:#fff;border-radius:999px;text-decoration:none">Reset password</a></p>
           <p style="color:#667;font-size:13px">If you didn't request this, you can safely ignore this email - your password won't change.</p>
         </div>`,
