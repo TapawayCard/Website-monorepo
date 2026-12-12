@@ -6,7 +6,7 @@ import Editor from "@/components/dashboard/Editor";
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
-  const token = getToken();
+  const token = await getToken();
   if (!token) redirect("/login");
 
   const { ok, status, data } = await apiFetch("/me/profile", { token });

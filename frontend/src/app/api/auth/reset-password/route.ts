@@ -16,6 +16,6 @@ export async function POST(req: Request) {
     );
   }
 
-  setSessionCookie(data.token);
+  await setSessionCookie(data.token);
   return NextResponse.json({ ok: true });
 }

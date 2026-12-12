@@ -197,7 +197,7 @@ export default function PublicProfile({
     profile.email && { icon: Mail, label: "Email", href: `mailto:${profile.email}` },
     profile.website && { icon: Globe, label: "Website", href: safeHref(profile.website) },
     profile.location && { icon: MapPin, label: "Location", href: locationHref(profile.location) },
-  ].filter((a) => a && a.href) as { icon: (p: any) => JSX.Element; label: string; href: string }[];
+  ].filter((a) => a && a.href) as { icon: (p: any) => React.JSX.Element; label: string; href: string }[];
 
   async function showQr() {
     const data = await QRCode.toDataURL(profileUrl, {

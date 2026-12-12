@@ -16,12 +16,12 @@ async function getProfile(username: string): Promise<PublicProfileData | null> {
   return data.profile as PublicProfileData;
 }
 
-export async function generateMetadata({
-  params,
-}: {
-  params: { username: string };
-}): Promise<Metadata> {
-  const profile = await getProfile(params.username);
+// Next 15: route params arrive as a Promise.
+type Params = Promise<{ username: string }>;
+
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  const { username } = await params;
+  const profile = await getProfile(username);
   if (!profile) return { title: "Profile not found · TapAwayCards" };
   return {
     title: `${profile.fullName}${profile.headline ? " · " + profile.headline : ""} · TapAwayCards`,
@@ -34,12 +34,9 @@ export async function generateMetadata({
   };
 }
 
-export default async function ProfilePage({
-  params,
-}: {
-  params: { username: string };
-}) {
-  const profile = await getProfile(params.username);
+export default async function ProfilePage({ params }: { params: Params }) {
+  const { username } = await params;
+  const profile = await getProfile(username);
   if (!profile) notFound();
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";

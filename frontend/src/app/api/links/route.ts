@@ -3,7 +3,7 @@ import { apiFetch } from "@/lib/api";
 import { getToken } from "@/lib/session";
 
 export async function PUT(req: Request) {
-  const token = getToken();
+  const token = await getToken();
   if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const body = await req.json().catch(() => null);

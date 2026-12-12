@@ -32,9 +32,9 @@ type ApiOptions = {
   are set by the platform itself. INTERNAL_API_SECRET (same value on both
   services) lets the backend trust this header; see backend/.env.example.
 */
-function visitorHeaders(): Record<string, string> {
+async function visitorHeaders(): Promise<Record<string, string>> {
   try {
-    const h = headers();
+    const h = await headers(); // async in Next 15
     const ip =
       h.get("x-real-ip")?.trim() ||
       h.get("x-forwarded-for")?.split(",")[0]?.trim() ||
@@ -54,7 +54,7 @@ function visitorHeaders(): Record<string, string> {
 export async function apiFetch(path: string, opts: ApiOptions = {}) {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
-    ...visitorHeaders(),
+    ...(await visitorHeaders()),
   };
   if (opts.token) headers.Authorization = `Bearer ${opts.token}`;
 

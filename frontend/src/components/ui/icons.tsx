@@ -114,7 +114,7 @@ export const Youtube = (p: P) => (
   </svg>
 );
 
-export const socialIcon: Record<string, (p: P) => JSX.Element> = {
+export const socialIcon: Record<string, (p: P) => React.JSX.Element> = {
   linkedin: Linkedin,
   instagram: Instagram,
   facebook: Facebook,

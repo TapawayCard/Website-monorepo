@@ -4,7 +4,7 @@ import { getToken } from "@/lib/session";
 
 export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
-  const token = getToken(); // optional: links order to a logged-in user
+  const token = await getToken(); // optional: links order to a logged-in user
   const { ok, status, data } = await apiFetch("/orders", {
     method: "POST",
     token,
