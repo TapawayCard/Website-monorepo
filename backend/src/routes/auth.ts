@@ -4,7 +4,10 @@ import { prisma } from "../lib/prisma";
 import { hashPassword, verifyPassword, burnPasswordCheck } from "../lib/password";
 import { signUserToken } from "../lib/jwt";
 import { ah } from "../lib/asyncHandler";
-import { limits, hit, peek, clearKey, tooMany, loginFailKey, LOGIN_FAILS } from "../lib/rateLimit";
+import {
+  limits, hit, peek, clearKey, tooMany,
+  loginFailKey, LOGIN_FAILS, loginIpFailKey, LOGIN_IP_FAILS,
+} from "../lib/rateLimit";
 import { signupSchema, loginSchema, forgotPasswordSchema, resetPasswordSchema } from "../lib/validators";
 import { generateResetToken, hashResetToken, RESET_TOKEN_TTL_MS } from "../lib/resetToken";
 import { sendMail } from "../lib/mail";
@@ -64,7 +67,7 @@ authRouter.post("/signup", limits.signup, ah(async (req, res) => {
   return res.status(201).json({ token, username });
 }));
 
-authRouter.post("/login", limits.loginIp, ah(async (req, res) => {
+authRouter.post("/login", ah(async (req, res) => {
   const parsed = loginSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid input" });
@@ -72,7 +75,8 @@ authRouter.post("/login", limits.loginIp, ah(async (req, res) => {
   const { email, password } = parsed.data;
 
   const failKey = loginFailKey(req, email);
-  const wait = peek(failKey, LOGIN_FAILS.max);
+  const ipFailKey = loginIpFailKey(req);
+  const wait = peek(failKey, LOGIN_FAILS.max) || peek(ipFailKey, LOGIN_IP_FAILS.max);
   if (wait) return tooMany(res, wait);
 
   const user = await prisma.user.findUnique({ where: { email } });
@@ -81,6 +85,7 @@ authRouter.post("/login", limits.loginIp, ah(async (req, res) => {
     : (await burnPasswordCheck(password), false);
   if (!user || !valid) {
     hit(failKey, LOGIN_FAILS.max, LOGIN_FAILS.windowMs);
+    hit(ipFailKey, LOGIN_IP_FAILS.max, LOGIN_IP_FAILS.windowMs);
     return res.status(401).json({ error: "Incorrect email or password." });
   }
   clearKey(failKey);

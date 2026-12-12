@@ -102,9 +102,13 @@ const MIN = 60_000;
 // middleware) so only wrong passwords count, and a successful login clears it.
 export const LOGIN_FAILS = { max: 10, windowMs: 15 * MIN };
 export const loginFailKey = (req: Request, email: string) => `login-fail:${clientIp(req)}:${email}`;
+
+// Failed logins per IP across all accounts (password spraying). Also counts
+// failures only: many visitors can share one IP (mobile carrier NAT, offices),
+// and people who type the right password must never be blocked by others.
+export const LOGIN_IP_FAILS = { max: 50, windowMs: 15 * MIN };
+export const loginIpFailKey = (req: Request) => `login-ip-fail:${clientIp(req)}`;
 export const limits = {
-  // Per IP overall, generous enough for shared networks.
-  loginIp: rateLimit({ name: "login-ip", max: 100, windowMs: 15 * MIN }),
   signup: rateLimit({ name: "signup", max: 20, windowMs: 60 * MIN }),
   forgot: rateLimit({ name: "forgot", max: 5, windowMs: 15 * MIN, keyExtra: bodyEmail }),
   forgotIp: rateLimit({ name: "forgot-ip", max: 30, windowMs: 60 * MIN }),
