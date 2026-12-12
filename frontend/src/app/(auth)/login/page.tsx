@@ -5,13 +5,23 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import AuthShell from "@/components/ui/AuthShell";
 
+// Only allow same-site paths as the post-login destination, so a crafted
+// "/login?next=https://evil.example" link can't bounce users off-site.
+function safeNext(raw: string | null): string {
+  if (!raw || !raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/\\")) {
+    return "/dashboard";
+  }
+  return raw;
+}
+
 const field =
   "w-full rounded-2xl border border-white/15 bg-white/5 px-4 py-3 text-sm text-white outline-none transition-colors placeholder:text-white/35 focus:border-brand-sky";
 
 function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
-  const next = params.get("next") || "/dashboard";
+  const next = safeNext(params.get("next"));
+  const sessionExpired = params.get("session") === "expired";
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -41,6 +51,11 @@ function LoginForm() {
 
   return (
     <form onSubmit={onSubmit} className="space-y-4">
+      {sessionExpired && !error && (
+        <p className="rounded-2xl border border-white/15 bg-white/5 px-4 py-3 text-sm text-white/70">
+          Your session has expired. Please log in again.
+        </p>
+      )}
       <div>
         <label className="mb-1.5 block text-xs font-medium text-white/60">Email</label>
         <input name="email" type="email" required className={field} placeholder="you@example.com" />

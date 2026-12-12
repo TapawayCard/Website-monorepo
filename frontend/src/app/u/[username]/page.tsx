@@ -8,8 +8,11 @@ import PublicProfile, {
 export const dynamic = "force-dynamic";
 
 async function getProfile(username: string): Promise<PublicProfileData | null> {
-  const { ok, data } = await apiFetch(`/profiles/${encodeURIComponent(username)}`);
-  if (!ok || !data?.profile) return null;
+  const { ok, status, data } = await apiFetch(`/profiles/${encodeURIComponent(username)}`);
+  if (status === 404) return null;
+  // Anything else (API down, 5xx) is an error, not "this profile doesn't
+  // exist" - don't show a card-holder's visitors a false 404.
+  if (!ok || !data?.profile) throw new Error("Could not load this profile right now.");
   return data.profile as PublicProfileData;
 }
 

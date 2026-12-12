@@ -18,6 +18,14 @@ export function middleware(req: NextRequest) {
     return NextResponse.redirect(url);
   }
 
+  // The dashboard found the session invalid: drop the stale cookie and show
+  // the login page instead of redirecting back to the dashboard.
+  if (isAuthPage && hasToken && req.nextUrl.searchParams.get("session") === "expired") {
+    const res = NextResponse.next();
+    res.cookies.delete(SESSION_COOKIE);
+    return res;
+  }
+
   if (isAuthPage && hasToken) {
     const url = req.nextUrl.clone();
     url.pathname = "/dashboard";

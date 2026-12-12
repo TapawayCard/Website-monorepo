@@ -1,7 +1,10 @@
 import { Router } from "express";
+import { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma";
-import { hashPassword, verifyPassword } from "../lib/password";
-import { signToken } from "../lib/jwt";
+import { hashPassword, verifyPassword, burnPasswordCheck } from "../lib/password";
+import { signUserToken } from "../lib/jwt";
+import { ah } from "../lib/asyncHandler";
+import { limits, hit, peek, clearKey, tooMany, loginFailKey, LOGIN_FAILS } from "../lib/rateLimit";
 import { signupSchema, loginSchema, forgotPasswordSchema, resetPasswordSchema } from "../lib/validators";
 import { generateResetToken, hashResetToken, RESET_TOKEN_TTL_MS } from "../lib/resetToken";
 import { sendMail } from "../lib/mail";
@@ -9,7 +12,7 @@ import { logRegistration } from "../lib/sheets";
 
 export const authRouter = Router();
 
-authRouter.post("/signup", async (req, res) => {
+authRouter.post("/signup", limits.signup, ah(async (req, res) => {
   const parsed = signupSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid input" });
@@ -24,15 +27,29 @@ authRouter.post("/signup", async (req, res) => {
   if (usernameTaken) return res.status(409).json({ error: "That username is already taken." });
 
   const passwordHash = await hashPassword(password);
-  const user = await prisma.user.create({
-    data: {
-      email,
-      phone: phone || null,
-      passwordHash,
-      privacyAcceptedAt: new Date(),
-      profile: { create: { username, fullName, email, phone: phone || null } },
-    },
-  });
+  let user;
+  try {
+    user = await prisma.user.create({
+      data: {
+        email,
+        phone: phone || null,
+        passwordHash,
+        privacyAcceptedAt: new Date(),
+        profile: { create: { username, fullName, email, phone: phone || null } },
+      },
+    });
+  } catch (e) {
+    // Two signups racing for the same email/username: the unique index wins.
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
+      const target = String((e.meta as { target?: unknown } | undefined)?.target ?? "");
+      return res.status(409).json({
+        error: target.includes("username")
+          ? "That username is already taken."
+          : "An account with this email already exists.",
+      });
+    }
+    throw e;
+  }
 
   // Log the new registration to the Google Sheet (best-effort, never blocks).
   void logRegistration({
@@ -43,27 +60,36 @@ authRouter.post("/signup", async (req, res) => {
     userId: user.id,
   }).catch((e) => console.error("[sheets registration]", e));
 
-  const token = await signToken({ uid: user.id, email: user.email });
+  const token = await signUserToken(user);
   return res.status(201).json({ token, username });
-});
+}));
 
-authRouter.post("/login", async (req, res) => {
+authRouter.post("/login", limits.loginIp, ah(async (req, res) => {
   const parsed = loginSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid input" });
   }
   const { email, password } = parsed.data;
 
+  const failKey = loginFailKey(req, email);
+  const wait = peek(failKey, LOGIN_FAILS.max);
+  if (wait) return tooMany(res, wait);
+
   const user = await prisma.user.findUnique({ where: { email } });
-  if (!user || !(await verifyPassword(password, user.passwordHash))) {
+  const valid = user
+    ? await verifyPassword(password, user.passwordHash)
+    : (await burnPasswordCheck(password), false);
+  if (!user || !valid) {
+    hit(failKey, LOGIN_FAILS.max, LOGIN_FAILS.windowMs);
     return res.status(401).json({ error: "Incorrect email or password." });
   }
+  clearKey(failKey);
 
-  const token = await signToken({ uid: user.id, email: user.email });
+  const token = await signUserToken(user);
   return res.json({ token });
-});
+}));
 
-authRouter.post("/forgot-password", async (req, res) => {
+authRouter.post("/forgot-password", limits.forgotIp, limits.forgot, ah(async (req, res) => {
   const parsed = forgotPasswordSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid input" });
@@ -100,9 +126,9 @@ authRouter.post("/forgot-password", async (req, res) => {
   }
 
   return res.json({ ok: true });
-});
+}));
 
-authRouter.post("/reset-password", async (req, res) => {
+authRouter.post("/reset-password", limits.reset, ah(async (req, res) => {
   const parsed = resetPasswordSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid input" });
@@ -118,11 +144,17 @@ authRouter.post("/reset-password", async (req, res) => {
   }
 
   const passwordHash = await hashPassword(password);
-  await prisma.user.update({
+  // The new hash changes the user's password version, which invalidates
+  // every session token issued before the reset (see lib/jwt.ts).
+  const updated = await prisma.user.update({
     where: { id: user.id },
     data: { passwordHash, resetTokenHash: null, resetTokenExpiresAt: null },
   });
 
-  const authToken = await signToken({ uid: user.id, email: user.email });
+  // Proving ownership via the emailed link also lifts any wrong-password
+  // lockout for this visitor, so they can log in again straight away.
+  clearKey(loginFailKey(req, updated.email));
+
+  const authToken = await signUserToken(updated);
   return res.json({ token: authToken });
-});
+}));

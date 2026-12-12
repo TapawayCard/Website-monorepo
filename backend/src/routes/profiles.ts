@@ -1,10 +1,11 @@
 import { Router } from "express";
 import { prisma } from "../lib/prisma";
+import { ah } from "../lib/asyncHandler";
 
 export const profilesRouter = Router();
 
 // Public profile by username (the NFC card target). Counts a view.
-profilesRouter.get("/:username", async (req, res) => {
+profilesRouter.get("/:username", ah(async (req, res) => {
   const username = String(req.params.username || "").toLowerCase();
   const profile = await prisma.profile.findUnique({
     where: { username },
@@ -42,4 +43,4 @@ profilesRouter.get("/:username", async (req, res) => {
       })),
     },
   });
-});
+}));

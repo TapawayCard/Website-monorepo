@@ -10,6 +10,9 @@ import { applyCoupon } from "../lib/coupons";
 import { logOrder, logPaymentProof } from "../lib/sheets";
 import { sendMail, notifyEmail, type MailAttachment } from "../lib/mail";
 import { escapeHtml } from "../lib/html";
+import { ah } from "../lib/asyncHandler";
+import { limits } from "../lib/rateLimit";
+import { resolveSession } from "../middleware/auth";
 
 const countItems = (items: { qty?: number }[]) =>
   items.reduce((n, it) => n + (it.qty || 1), 0);
@@ -69,7 +72,7 @@ function buildOrderItems(items: any[]): { linesHtml: string; attachments: MailAt
 /* Live coupon check for the checkout page. The client sends the cart it has;
    we reprice it here and resolve the discount so the UI can show the new
    total before the order is created. */
-ordersRouter.post("/validate-coupon", async (req, res) => {
+ordersRouter.post("/validate-coupon", limits.coupon, (req, res) => {
   const parsed = validateCouponSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid input" });
@@ -92,7 +95,7 @@ ordersRouter.post("/validate-coupon", async (req, res) => {
 
 /* Create an order (guest or logged-in). Payment is manual UPI: the buyer
    pays UPI_ID directly and then uploads a screenshot as proof. */
-ordersRouter.post("/", async (req, res) => {
+ordersRouter.post("/", limits.createOrder, ah(async (req, res) => {
   const parsed = createOrderSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid input" });
@@ -119,6 +122,10 @@ ordersRouter.post("/", async (req, res) => {
   }
   const amountPaise = subtotalPaise - discountPaise;
 
+  // Guest checkout is allowed; if the buyer is logged in, attach the order to
+  // their account. A missing/expired token just means a guest order.
+  const session = await resolveSession(req).catch(() => null);
+
   const order = await prisma.cardOrder.create({
     data: {
       items: items as any,
@@ -138,6 +145,7 @@ ordersRouter.post("/", async (req, res) => {
       country: address.country || "India",
       privacyConsent: true,
       status: "PENDING",
+      userId: session?.userId ?? null,
     },
   });
 
@@ -170,11 +178,11 @@ ordersRouter.post("/", async (req, res) => {
     currency: "INR",
     upiId: UPI_ID,
   });
-});
+}));
 
 /* Buyer uploads a screenshot of the UPI payment. We store it and email it to
    our team (with the order details) so they can cross-verify and confirm. */
-ordersRouter.post("/payment-proof", async (req, res) => {
+ordersRouter.post("/payment-proof", limits.paymentProof, ah(async (req, res) => {
   const parsed = paymentProofSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid input" });
@@ -184,13 +192,30 @@ ordersRouter.post("/payment-proof", async (req, res) => {
     return res.status(400).json({ error: "Please upload a valid image file" });
   }
 
-  const order = await prisma.cardOrder.findUnique({ where: { id: orderId } });
+  const order = await prisma.cardOrder.findUnique({
+    where: { id: orderId },
+    select: { id: true, paymentProofSubmittedAt: true },
+  });
   if (!order) return res.status(404).json({ error: "Order not found" });
 
-  const updated = await prisma.cardOrder.update({
-    where: { id: orderId },
+  // Proof is accepted once per order. A repeat (double-click, retry, refresh)
+  // gets the same success response but doesn't overwrite the screenshot or
+  // re-send the order emails - otherwise this endpoint could be replayed to
+  // spam the buyer address and our inbox.
+  if (order.paymentProofSubmittedAt) {
+    return res.json({ ok: true, orderId, alreadySubmitted: true });
+  }
+
+  // Conditional update so two simultaneous uploads can't both "win" and both
+  // send emails.
+  const claimed = await prisma.cardOrder.updateMany({
+    where: { id: orderId, paymentProofSubmittedAt: null },
     data: { paymentProofData: proofData, paymentProofSubmittedAt: new Date() },
   });
+  if (claimed.count === 0) {
+    return res.json({ ok: true, orderId, alreadySubmitted: true });
+  }
+  const updated = await prisma.cardOrder.findUniqueOrThrow({ where: { id: orderId } });
 
   // Fire off emails (do not block the response on delivery).
   void sendOrderEmails(updated).catch((e) => console.error("[order emails]", e));
@@ -202,7 +227,7 @@ ordersRouter.post("/payment-proof", async (req, res) => {
   }).catch((e) => console.error("[sheets payment proof]", e));
 
   return res.json({ ok: true, orderId });
-});
+}));
 
 async function sendOrderEmails(order: any) {
   const items: any[] = Array.isArray(order.items) ? order.items : [];

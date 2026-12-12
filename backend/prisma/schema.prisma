@@ -30,7 +30,7 @@ model User {
 
 model Profile {
   id        String  @id @default(cuid())
-  // The public handle: tapaway.in/u/<username>
+  // The public handle: tapawaycard.com/u/<username>
   username  String  @unique
   fullName  String
   headline  String? // designation

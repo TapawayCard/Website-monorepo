@@ -9,7 +9,7 @@ const field =
   "w-full rounded-2xl border border-white/15 bg-white/5 px-4 py-3 text-sm text-white outline-none transition-colors placeholder:text-white/35 focus:border-brand-sky";
 
 const siteUrl =
-  process.env.NEXT_PUBLIC_SITE_URL?.replace(/^https?:\/\//, "") || "tapaway.in";
+  process.env.NEXT_PUBLIC_SITE_URL?.replace(/^https?:\/\//, "") || "tapawaycard.com";
 
 export default function SignupPage() {
   const router = useRouter();

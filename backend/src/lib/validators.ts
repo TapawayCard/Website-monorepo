@@ -39,6 +39,35 @@ export const resetPasswordSchema = z.object({
   password: z.string().min(8, "Password must be at least 8 characters").max(100),
 });
 
+/*
+  Links are rendered as <a href> on public profiles, so a "javascript:" (or
+  similar) URL would run script on our domain when a visitor taps it. Only
+  allow known-safe schemes; scheme-less values like "linkedin.com/in/x" are
+  still accepted (the profile page prefixes https://). Browsers ignore control
+  characters and whitespace inside a scheme ("java\tscript:"), so strip those
+  before checking.
+*/
+const SAFE_SCHEMES = new Set(["http", "https", "mailto", "tel", "sms", "upi"]);
+const SCHEME_RE = /^([a-z][a-z0-9+.-]*):/i;
+
+export function hasUnsafeScheme(value: string): boolean {
+  const compact = value.replace(/[\u0000-\u0020\u007f]+/g, "");
+  const m = SCHEME_RE.exec(compact);
+  if (!m) return false;
+  const scheme = m[1].toLowerCase();
+  if (SAFE_SCHEMES.has(scheme)) return false;
+  // "host:port/..." (e.g. "example.com:8080") isn't a scheme.
+  if (/^[a-z0-9.-]+:\d+/i.test(compact) && scheme.includes(".")) return false;
+  return true;
+}
+
+const safeUrl = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .refine((v) => !hasUnsafeScheme(v), "That link type isn't allowed - use a normal https:// link");
+
 export const profileSchema = z.object({
   fullName: z.string().trim().min(1).max(80),
   headline: z.string().trim().max(120).optional().or(z.literal("")),
@@ -56,17 +85,27 @@ export const profileSchema = z.object({
     .or(z.literal("")),
   accent: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/).optional().or(z.literal("")),
   phone: z.string().trim().max(20).optional().or(z.literal("")),
-  email: z.string().trim().max(120).optional().or(z.literal("")),
+  email: z.string().trim().max(120).email("Enter a valid contact email").optional().or(z.literal("")),
   whatsapp: z.string().trim().max(20).optional().or(z.literal("")),
-  website: z.string().trim().max(200).optional().or(z.literal("")),
-  location: z.string().trim().max(300).optional().or(z.literal("")),
+  website: safeUrl(200).optional().or(z.literal("")),
+  // Free text (an address) or a maps link, so only reject script-capable schemes.
+  location: z
+    .string()
+    .trim()
+    .max(300)
+    .refine(
+      (v) => !/^(javascript|vbscript|data|file|blob):/i.test(v.replace(/[\u0000-\u0020\u007f]+/g, "")),
+      "Enter an address or a https:// maps link"
+    )
+    .optional()
+    .or(z.literal("")),
 });
 
 export const linkSchema = z.object({
   type: z.enum(["SOCIAL", "CUSTOM"]),
   platform: z.string().trim().max(40).optional().or(z.literal("")),
   label: z.string().trim().min(1, "Label required").max(60),
-  url: z.string().trim().min(1, "URL required").max(400),
+  url: safeUrl(400).pipe(z.string().min(1, "URL required")),
   active: z.boolean().default(true),
 });
 

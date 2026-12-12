@@ -1,3 +1,5 @@
+import { headers } from "next/headers";
+
 // Server-side helper for talking to the TapAway backend API.
 // The browser never calls the backend directly - Next.js route handlers and
 // server components use these helpers, so auth cookies stay same-origin.
@@ -24,17 +26,56 @@ type ApiOptions = {
   cache?: RequestCache;
 };
 
+/*
+  The backend rate-limits per visitor, but every request reaches it from this
+  server, so pass the visitor's IP along. On Vercel, x-forwarded-for / x-real-ip
+  are set by the platform itself. INTERNAL_API_SECRET (same value on both
+  services) lets the backend trust this header; see backend/.env.example.
+*/
+function visitorHeaders(): Record<string, string> {
+  try {
+    const h = headers();
+    const ip =
+      h.get("x-real-ip")?.trim() ||
+      h.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      "";
+    if (!ip) return {};
+    const out: Record<string, string> = { "X-TapAway-Client-IP": ip };
+    const secret = process.env.INTERNAL_API_SECRET;
+    if (secret) out["X-TapAway-Proxy-Secret"] = secret;
+    return out;
+  } catch {
+    // Outside a request (e.g. build time) there are no incoming headers.
+    return {};
+  }
+}
+
 /** Fetch JSON from the backend. Returns { ok, status, data }. */
 export async function apiFetch(path: string, opts: ApiOptions = {}) {
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    ...visitorHeaders(),
+  };
   if (opts.token) headers.Authorization = `Bearer ${opts.token}`;
 
-  const res = await fetch(backendUrl(path), {
-    method: opts.method || "GET",
-    headers,
-    body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
-    cache: opts.cache || "no-store",
-  });
+  let res: Response;
+  try {
+    res = await fetch(backendUrl(path), {
+      method: opts.method || "GET",
+      headers,
+      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      cache: opts.cache || "no-store",
+    });
+  } catch (e) {
+    // Backend unreachable (e.g. mid-redeploy): report a clean 503 instead of
+    // throwing, so forms show a readable message rather than a crash.
+    console.error("[apiFetch] backend unreachable", path, e);
+    return {
+      ok: false,
+      status: 503,
+      data: { error: "We're having trouble connecting right now. Please try again in a moment." },
+    };
+  }
 
   let data: any = null;
   try {

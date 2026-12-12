@@ -50,10 +50,40 @@ function initials(name: string) {
     .toUpperCase();
 }
 
+/*
+  Turn a user-entered link into something safe to put in an href. Profile data
+  is attacker-controlled (anyone can sign up), and a "javascript:" URL would
+  run script on our domain when a visitor taps it - so only known-safe schemes
+  pass. Values without a scheme ("linkedin.com/in/x") get https:// prefixed.
+  Browsers ignore control chars/whitespace inside a scheme, so strip those
+  before deciding. Returns null when the link can't be made safe.
+*/
+const SAFE_SCHEMES = ["http:", "https:", "mailto:", "tel:", "sms:", "upi:"];
+export function safeHref(raw: string | null | undefined): string | null {
+  const v = (raw || "").trim();
+  if (!v) return null;
+  const compact = v.replace(/[\u0000-\u0020\u007f]+/g, "").toLowerCase();
+  if (SAFE_SCHEMES.some((s) => compact.startsWith(s))) return v;
+  const scheme = /^([a-z][a-z0-9+.-]*):/.exec(compact);
+  // "example.com:8080/x" is a host with a port, not a scheme.
+  const hostPort = scheme && scheme[1].includes(".") && /^[a-z0-9.-]+:\d+/.test(compact);
+  if (scheme && !hostPort) return null;
+  if (v.startsWith("//")) return `https:${v}`;
+  return `https://${v}`;
+}
+
+/** Location is either a maps link or a plain address; addresses open in Maps. */
+function locationHref(raw: string): string | null {
+  if (/^https?:\/\//i.test(raw.trim())) return safeHref(raw);
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(raw.trim())}`;
+}
+
 // Escape a vCard text value per RFC 2426 (backslash, comma, semicolon, newline).
+// Bare CRs are normalised too so a value can't inject extra vCard lines.
 function esc(v: string) {
   return v
     .replace(/\\/g, "\\\\")
+    .replace(/\r\n?/g, "\n")
     .replace(/\n/g, "\\n")
     .replace(/,/g, "\\,")
     .replace(/;/g, "\\;");
@@ -96,7 +126,8 @@ function buildVCard(p: PublicProfileData, profileUrl: string) {
   if (p.headline) lines.push(`TITLE:${esc(p.headline)}`);
   if (p.phone) lines.push(`TEL;TYPE=CELL,VOICE:${esc(p.phone)}`);
   if (p.email) lines.push(`EMAIL;TYPE=INTERNET,PREF:${esc(p.email)}`);
-  if (p.website) lines.push(`URL;TYPE=WORK:${esc(p.website)}`);
+  const website = safeHref(p.website);
+  if (website) lines.push(`URL;TYPE=WORK:${esc(website)}`);
 
   // Grouped, labelled links so socials/custom links show up with names.
   let item = 0;
@@ -112,16 +143,18 @@ function buildVCard(p: PublicProfileData, profileUrl: string) {
   }
 
   for (const l of p.links) {
-    if (!l.url) continue;
+    const url = safeHref(l.url);
+    if (!url) continue;
     const service = l.platform ? SOCIAL_SERVICE[l.platform] : undefined;
     if (service) {
-      lines.push(`X-SOCIALPROFILE;TYPE=${service}:${esc(l.url)}`);
+      lines.push(`X-SOCIALPROFILE;TYPE=${service}:${esc(url)}`);
     }
-    addLabelledUrl(l.label || l.url, l.url);
+    addLabelledUrl(l.label || url, url);
   }
 
   if (p.location) {
-    if (/^https?:\/\//i.test(p.location)) addLabelledUrl("Location", p.location);
+    const loc = /^https?:\/\//i.test(p.location) ? safeHref(p.location) : null;
+    if (loc) addLabelledUrl("Location", loc);
     else lines.push(`ADR;TYPE=WORK:;;${esc(p.location)};;;;`);
   }
 
@@ -129,11 +162,13 @@ function buildVCard(p: PublicProfileData, profileUrl: string) {
 
   if (p.bio) lines.push(`NOTE:${esc(p.bio)}`);
 
-  // Embed the profile photo when it is an inline JPEG data URL.
-  if (p.avatarUrl && p.avatarUrl.startsWith("data:image/")) {
-    const comma = p.avatarUrl.indexOf(",");
-    const b64 = comma >= 0 ? p.avatarUrl.slice(comma + 1) : "";
-    if (b64) lines.push(`PHOTO;ENCODING=b;TYPE=JPEG:${b64}`);
+  // Embed the profile photo when it is an inline base64 image data URL,
+  // labelled with its real type (JPEG, PNG, ...).
+  const photo = p.avatarUrl ? /^data:image\/([a-z0-9.+-]+);base64,(.+)$/i.exec(p.avatarUrl) : null;
+  if (photo) {
+    const sub = photo[1].toLowerCase();
+    const type = sub === "jpg" || sub === "jpeg" ? "JPEG" : sub.toUpperCase();
+    lines.push(`PHOTO;ENCODING=b;TYPE=${type}:${photo[2]}`);
   }
 
   lines.push("END:VCARD");
@@ -160,9 +195,9 @@ export default function PublicProfile({
       href: `https://wa.me/${profile.whatsapp.replace(/\D/g, "")}`,
     },
     profile.email && { icon: Mail, label: "Email", href: `mailto:${profile.email}` },
-    profile.website && { icon: Globe, label: "Website", href: profile.website },
-    profile.location && { icon: MapPin, label: "Location", href: profile.location },
-  ].filter(Boolean) as { icon: (p: any) => JSX.Element; label: string; href: string }[];
+    profile.website && { icon: Globe, label: "Website", href: safeHref(profile.website) },
+    profile.location && { icon: MapPin, label: "Location", href: locationHref(profile.location) },
+  ].filter((a) => a && a.href) as { icon: (p: any) => JSX.Element; label: string; href: string }[];
 
   async function showQr() {
     const data = await QRCode.toDataURL(profileUrl, {
@@ -262,13 +297,13 @@ export default function PublicProfile({
           {profile.links.some((l) => l.type === "SOCIAL") && (
             <div className="mt-5 flex flex-wrap justify-center gap-3">
               {profile.links
-                .filter((l) => l.type === "SOCIAL")
+                .filter((l) => l.type === "SOCIAL" && safeHref(l.url))
                 .map((l) => {
                   const Icon = (l.platform && socialIcon[l.platform]) || LinkIcon;
                   return (
                     <a
                       key={l.id}
-                      href={l.url}
+                      href={safeHref(l.url)!}
                       target="_blank"
                       rel="noreferrer"
                       aria-label={l.label}
@@ -284,13 +319,13 @@ export default function PublicProfile({
           {/* custom links */}
           <div className="mt-6 space-y-3">
             {profile.links
-              .filter((l) => l.type === "CUSTOM")
+              .filter((l) => l.type === "CUSTOM" && safeHref(l.url))
               .map((l) => {
                 const Icon = (l.platform && socialIcon[l.platform]) || LinkIcon;
                 return (
                   <a
                     key={l.id}
-                    href={l.url}
+                    href={safeHref(l.url)!}
                     target="_blank"
                     rel="noreferrer"
                     className="glass-strong flex items-center gap-3 rounded-2xl px-5 py-4 text-sm font-medium transition-transform hover:-translate-y-0.5"
@@ -316,7 +351,7 @@ export default function PublicProfile({
             <a href="/" className="opacity-70 transition-opacity hover:opacity-100">
               <Logo className="text-white" />
             </a>
-            <p className="text-xs text-white/40">Get your own card at tapaway.in</p>
+            <p className="text-xs text-white/40">Get your own card at tapawaycard.com</p>
           </div>
         </motion.div>
       </div>

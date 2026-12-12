@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { prisma } from "../lib/prisma";
 import { requireAuth } from "../middleware/auth";
+import { ah } from "../lib/asyncHandler";
 import { profileSchema, linksPayloadSchema } from "../lib/validators";
 import { LinkType } from "@prisma/client";
 
@@ -9,17 +10,17 @@ export const meRouter = Router();
 meRouter.use(requireAuth);
 
 // Current user's profile + links
-meRouter.get("/profile", async (req, res) => {
+meRouter.get("/profile", ah(async (req, res) => {
   const profile = await prisma.profile.findUnique({
     where: { userId: req.userId! },
     include: { links: { orderBy: { position: "asc" } } },
   });
   if (!profile) return res.status(404).json({ error: "Profile not found" });
   return res.json({ profile, email: req.userEmail });
-});
+}));
 
 // Update profile fields
-meRouter.put("/profile", async (req, res) => {
+meRouter.put("/profile", ah(async (req, res) => {
   const parsed = profileSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid input" });
@@ -42,10 +43,10 @@ meRouter.put("/profile", async (req, res) => {
     },
   });
   return res.json({ ok: true, profile });
-});
+}));
 
 // Replace the full set of links
-meRouter.put("/links", async (req, res) => {
+meRouter.put("/links", ah(async (req, res) => {
   const parsed = linksPayloadSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid input" });
@@ -78,4 +79,4 @@ meRouter.put("/links", async (req, res) => {
     orderBy: { position: "asc" },
   });
   return res.json({ ok: true, links: fresh });
-});
+}));

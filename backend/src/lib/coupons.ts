@@ -1,8 +1,8 @@
 /*
   Coupon codes + discount logic. The BACKEND is the source of truth: the
   discount is always recomputed here from the server-priced cart, never trusted
-  from the client. Keep the display copy in sync with
-  frontend/src/lib/coupons.ts (that file is preview-only).
+  from the client. The checkout page asks POST /orders/validate-coupon for the
+  label and amounts, so codes are never shipped to the browser.
 
   All money is in paise (1 rupee = 100 paise).
 */

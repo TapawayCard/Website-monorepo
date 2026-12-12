@@ -3,10 +3,11 @@ import { contactSchema } from "../lib/validators";
 import { sendMail, notifyEmail } from "../lib/mail";
 import { logContact } from "../lib/sheets";
 import { escapeHtml } from "../lib/html";
+import { limits } from "../lib/rateLimit";
 
 export const contactRouter = Router();
 
-contactRouter.post("/", async (req, res) => {
+contactRouter.post("/", limits.contact, (req, res) => {
   const parsed = contactSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid input" });
