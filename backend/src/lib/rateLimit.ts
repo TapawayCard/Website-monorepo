@@ -117,4 +117,5 @@ export const limits = {
   createOrder: rateLimit({ name: "order", max: 20, windowMs: 60 * MIN }),
   coupon: rateLimit({ name: "coupon", max: 60, windowMs: 15 * MIN }),
   paymentProof: rateLimit({ name: "proof", max: 20, windowMs: 60 * MIN }),
+  orderSummary: rateLimit({ name: "order-summary", max: 60, windowMs: 15 * MIN }),
 };

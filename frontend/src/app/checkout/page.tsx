@@ -213,10 +213,8 @@ export default function CheckoutPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Could not submit your payment proof");
       clear();
-      const q = new URLSearchParams({ order: orderId, paid: String(amountPaise) });
-      if (savedPaise > 0) q.set("saved", String(savedPaise));
-      if (savedCoupon) q.set("coupon", savedCoupon);
-      router.push(`/checkout/success?${q.toString()}`);
+      // Only the order id: the success page looks the amounts up itself.
+      router.push(`/checkout/success?order=${encodeURIComponent(orderId)}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
       setBusy(false);

@@ -229,6 +229,41 @@ ordersRouter.post("/payment-proof", limits.paymentProof, ah(async (req, res) => 
   return res.json({ ok: true, orderId });
 }));
 
+/* Minimal, non-personal order summary for the checkout success page, so it
+   shows verified amounts instead of whatever is in its URL. The order id is
+   an unguessable cuid and works like a receipt link; no name, email, phone
+   or address is returned. */
+ordersRouter.get("/:id/summary", limits.orderSummary, ah(async (req, res) => {
+  const id = String(req.params.id || "");
+  if (!/^[a-z0-9]{16,40}$/i.test(id)) {
+    return res.status(404).json({ error: "Order not found", code: "ORDER_NOT_FOUND" });
+  }
+  const order = await prisma.cardOrder.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      status: true,
+      amountPaise: true,
+      subtotalPaise: true,
+      discountPaise: true,
+      couponCode: true,
+      paymentProofSubmittedAt: true,
+      createdAt: true,
+    },
+  });
+  if (!order) return res.status(404).json({ error: "Order not found", code: "ORDER_NOT_FOUND" });
+  return res.json({
+    ref: order.id.slice(-8).toUpperCase(),
+    status: order.status,
+    amountPaise: order.amountPaise,
+    subtotalPaise: order.subtotalPaise,
+    discountPaise: order.discountPaise,
+    couponCode: order.couponCode,
+    proofReceived: Boolean(order.paymentProofSubmittedAt),
+    createdAt: order.createdAt,
+  });
+}));
+
 async function sendOrderEmails(order: any) {
   const items: any[] = Array.isArray(order.items) ? order.items : [];
   const { linesHtml, attachments } = buildOrderItems(items);
