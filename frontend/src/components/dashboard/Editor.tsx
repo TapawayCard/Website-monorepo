@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Logo from "@/components/ui/Logo";
@@ -36,6 +36,14 @@ type State = {
 };
 
 const SOCIALS = ["linkedin", "instagram", "facebook", "twitter", "youtube", "whatsapp"];
+const SOCIAL_LABELS: Record<string, string> = {
+  linkedin: "LinkedIn",
+  instagram: "Instagram",
+  facebook: "Facebook",
+  twitter: "X (Twitter)",
+  youtube: "YouTube",
+  whatsapp: "WhatsApp",
+};
 
 const field =
   "w-full rounded-xl border border-white/12 bg-white/5 px-3.5 py-2.5 text-sm text-white outline-none transition-colors placeholder:text-white/30 focus:border-brand-sky";
@@ -77,6 +85,28 @@ export default function Editor({
   const fileRef = useRef<HTMLInputElement>(null);
   const [photoErr, setPhotoErr] = useState("");
   const [cropSrc, setCropSrc] = useState<string | null>(null);
+
+  // Unsaved-changes tracking: compare against the last saved snapshot.
+  const [savedSnapshot, setSavedSnapshot] = useState(() => JSON.stringify(initial));
+  const dirty = JSON.stringify(s) !== savedSnapshot;
+
+  // Warn before closing/reloading the tab with unsaved edits.
+  useEffect(() => {
+    if (!dirty) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [dirty]);
+
+  // Success toasts fade on their own; errors stay until the next save.
+  useEffect(() => {
+    if (msg?.kind !== "ok") return;
+    const t = setTimeout(() => setMsg(null), 3500);
+    return () => clearTimeout(t);
+  }, [msg]);
 
   function onPickPhoto(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -181,6 +211,7 @@ export default function Editor({
       const lData = await lRes.json();
       if (!lRes.ok) throw new Error(lData.error || "Could not save links");
 
+      setSavedSnapshot(JSON.stringify(s));
       setMsg({ kind: "ok", text: "Saved! Your profile is live." });
       router.refresh();
     } catch (err) {
@@ -191,6 +222,7 @@ export default function Editor({
   }
 
   async function logout() {
+    if (dirty && !window.confirm("You have unsaved changes. Log out anyway?")) return;
     await fetch("/api/auth/logout", { method: "POST" });
     router.push("/");
     router.refresh();
@@ -240,15 +272,45 @@ export default function Editor({
             >
               View profile ↗
             </a>
-            <button onClick={save} disabled={saving} className="btn-primary !px-5 !py-2.5 !text-sm disabled:opacity-60">
-              {saving ? "Saving…" : "Save changes"}
+            {dirty && !saving && (
+              <span className="hidden text-xs text-amber-300/90 md:inline" aria-live="polite">
+                Unsaved changes
+              </span>
+            )}
+            <button
+              onClick={save}
+              disabled={saving}
+              className={`btn-primary !px-5 !py-2.5 !text-sm disabled:opacity-60 ${dirty ? "ring-2 ring-amber-300/60 ring-offset-2 ring-offset-navy-950" : ""}`}
+            >
+              {saving ? "Saving…" : dirty ? "Save changes" : "Saved"}
             </button>
-            <button onClick={logout} className="rounded-full px-3 py-2 text-sm text-white/55 hover:text-white">
+            <button onClick={logout} className="min-h-[44px] rounded-full px-3 py-2 text-sm text-white/60 hover:text-white">
               Log out
             </button>
           </div>
         </div>
       </header>
+
+      {/* Save result, shown where you are (the Save button is in the header,
+          so a message at the bottom of the form was easy to miss). */}
+      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 top-20 z-50 flex justify-center px-4">
+        {msg && (
+          <div
+            role={msg.kind === "err" ? "alert" : "status"}
+            className={`pointer-events-auto flex max-w-md items-start gap-3 rounded-2xl border px-4 py-3 text-sm shadow-2xl backdrop-blur-xl ${
+              msg.kind === "ok"
+                ? "border-brand-sky/40 bg-navy-900/95 text-white"
+                : "border-red-400/40 bg-red-950/90 text-red-100"
+            }`}
+          >
+            <span>{msg.kind === "ok" ? "✓" : "!"}</span>
+            <span className="flex-1">{msg.text}</span>
+            <button onClick={() => setMsg(null)} aria-label="Dismiss" className="-my-1 -mr-1 min-h-[32px] min-w-[32px] rounded-full text-white/60 hover:text-white">
+              ✕
+            </button>
+          </div>
+        )}
+      </div>
 
       <div className="mx-auto grid max-w-6xl gap-8 px-5 py-8 lg:grid-cols-[1.15fr_0.85fr]">
         {/* editor column */}
@@ -318,7 +380,7 @@ export default function Editor({
               {photoErr ? (
                 <p className="mt-1.5 text-xs text-red-400">{photoErr}</p>
               ) : (
-                <p className="mt-1.5 text-xs text-white/40">
+                <p className="mt-1.5 text-xs text-white/55">
                   JPG, PNG or WebP. You can crop it to a square next.
                 </p>
               )}
@@ -326,25 +388,25 @@ export default function Editor({
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label className={labelCls}>Full name</label>
-                <input className={field} value={s.fullName} onChange={(e) => set("fullName", e.target.value)} />
+                <label htmlFor="ed-name" className={labelCls}>Full name</label>
+                <input id="ed-name" className={field} value={s.fullName} onChange={(e) => set("fullName", e.target.value)} />
               </div>
               <div>
-                <label className={labelCls}>Designation / headline</label>
-                <input className={field} value={s.headline} onChange={(e) => set("headline", e.target.value)} placeholder="Product Designer" />
+                <label htmlFor="ed-headline" className={labelCls}>Designation / headline</label>
+                <input id="ed-headline" className={field} value={s.headline} onChange={(e) => set("headline", e.target.value)} placeholder="Product Designer" />
               </div>
               <div className="sm:col-span-2">
-                <label className={labelCls}>Company</label>
-                <input className={field} value={s.company} onChange={(e) => set("company", e.target.value)} />
+                <label htmlFor="ed-company" className={labelCls}>Company</label>
+                <input id="ed-company" autoComplete="organization" className={field} value={s.company} onChange={(e) => set("company", e.target.value)} />
               </div>
             </div>
             <div>
-              <label className={labelCls}>Bio</label>
-              <textarea className={field} rows={3} value={s.bio} onChange={(e) => set("bio", e.target.value)} maxLength={400} placeholder="A line or two about you." />
+              <label htmlFor="ed-bio" className={labelCls}>Bio</label>
+              <textarea id="ed-bio" className={field} rows={3} value={s.bio} onChange={(e) => set("bio", e.target.value)} maxLength={400} placeholder="A line or two about you." />
             </div>
             <div className="flex items-center gap-3">
-              <label className={labelCls + " !mb-0"}>Theme colour</label>
-              <input type="color" value={s.accent} onChange={(e) => set("accent", e.target.value)} className="h-9 w-14 cursor-pointer rounded-lg border border-white/15 bg-transparent" />
+              <label htmlFor="ed-accent" className={labelCls + " !mb-0"}>Theme colour</label>
+              <input id="ed-accent" type="color" value={s.accent} onChange={(e) => set("accent", e.target.value)} className="h-9 w-14 cursor-pointer rounded-lg border border-white/15 bg-transparent" />
               <span className="text-xs text-white/45">{s.accent}</span>
             </div>
           </Section>
@@ -352,29 +414,29 @@ export default function Editor({
           <Section title="Contact" desc="Quick-action buttons on your profile.">
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label className={labelCls}>Phone</label>
-                <input className={field} value={s.phone} onChange={(e) => set("phone", e.target.value)} placeholder="+91 …" />
+                <label htmlFor="ed-phone" className={labelCls}>Phone</label>
+                <input id="ed-phone" type="tel" inputMode="tel" autoComplete="tel" className={field} value={s.phone} onChange={(e) => set("phone", e.target.value)} placeholder="+91 …" />
               </div>
               <div>
-                <label className={labelCls}>WhatsApp number</label>
-                <input className={field} value={s.whatsapp} onChange={(e) => set("whatsapp", e.target.value)} placeholder="9198…" />
+                <label htmlFor="ed-whatsapp" className={labelCls}>WhatsApp number</label>
+                <input id="ed-whatsapp" type="tel" inputMode="tel" className={field} value={s.whatsapp} onChange={(e) => set("whatsapp", e.target.value)} placeholder="9198…" />
               </div>
               <div>
-                <label className={labelCls}>Email</label>
-                <input className={field} value={s.email} onChange={(e) => set("email", e.target.value)} />
+                <label htmlFor="ed-email" className={labelCls}>Email</label>
+                <input id="ed-email" type="email" inputMode="email" autoCapitalize="none" autoComplete="email" className={field} value={s.email} onChange={(e) => set("email", e.target.value)} />
               </div>
               <div>
-                <label className={labelCls}>Website</label>
-                <input className={field} value={s.website} onChange={(e) => set("website", e.target.value)} placeholder="https://…" />
+                <label htmlFor="ed-website" className={labelCls}>Website</label>
+                <input id="ed-website" type="url" inputMode="url" autoCapitalize="none" className={field} value={s.website} onChange={(e) => set("website", e.target.value)} placeholder="https://…" />
               </div>
               <div className="sm:col-span-2">
-                <label className={labelCls}>Location (Google Maps link or address)</label>
-                <input className={field} value={s.location} onChange={(e) => set("location", e.target.value)} placeholder="https://maps.google.com/?q=…" />
+                <label htmlFor="ed-location" className={labelCls}>Location (Google Maps link or address)</label>
+                <input id="ed-location" className={field} value={s.location} onChange={(e) => set("location", e.target.value)} placeholder="https://maps.google.com/?q=…" />
               </div>
             </div>
           </Section>
 
-          <Section title="Links" desc="Add social profiles and custom links, then drag the order with the arrows.">
+          <Section title="Links" desc="Add social profiles and custom links. Use the arrows to change their order.">
             <div className="space-y-3">
               {s.links.map((l, i) => (
                 <div key={i} className="rounded-xl border border-white/10 bg-white/5 p-3.5">
@@ -383,33 +445,34 @@ export default function Editor({
                       {l.type === "SOCIAL" ? "Social" : "Custom"}
                     </span>
                     <div className="ml-auto flex items-center gap-1">
-                      <button onClick={() => move(i, -1)} className="rounded-md px-2 py-1 text-white/50 hover:bg-white/10" aria-label="Move up">↑</button>
-                      <button onClick={() => move(i, 1)} className="rounded-md px-2 py-1 text-white/50 hover:bg-white/10" aria-label="Move down">↓</button>
-                      <label className="ml-1 flex cursor-pointer items-center gap-1 text-xs text-white/50">
-                        <input type="checkbox" checked={l.active} onChange={(e) => updateLink(i, { active: e.target.checked })} />
-                        on
+                      <button type="button" onClick={() => move(i, -1)} disabled={i === 0} className="h-11 w-11 rounded-lg text-white/60 hover:bg-white/10 disabled:opacity-30" aria-label="Move link up">↑</button>
+                      <button type="button" onClick={() => move(i, 1)} disabled={i === s.links.length - 1} className="h-11 w-11 rounded-lg text-white/60 hover:bg-white/10 disabled:opacity-30" aria-label="Move link down">↓</button>
+                      <label className="ml-1 flex min-h-[44px] cursor-pointer items-center gap-1.5 px-1 text-xs text-white/60">
+                        <input type="checkbox" className="h-4 w-4" checked={l.active} onChange={(e) => updateLink(i, { active: e.target.checked })} />
+                        Show
                       </label>
-                      <button onClick={() => removeLink(i)} className="rounded-md px-2 py-1 text-red-400/80 hover:bg-red-500/10" aria-label="Delete">✕</button>
+                      <button type="button" onClick={() => removeLink(i)} className="h-11 w-11 rounded-lg text-red-400/80 hover:bg-red-500/10" aria-label="Delete link">✕</button>
                     </div>
                   </div>
                   <div className="mt-3 grid gap-2 sm:grid-cols-[auto_1fr]">
                     {l.type === "SOCIAL" ? (
                       <select
+                        aria-label="Platform"
                         className={field + " sm:w-36"}
                         value={l.platform}
                         onChange={(e) => {
                           const p = e.target.value;
-                          updateLink(i, { platform: p, label: p.charAt(0).toUpperCase() + p.slice(1) });
+                          updateLink(i, { platform: p, label: SOCIAL_LABELS[p] ?? p.charAt(0).toUpperCase() + p.slice(1) });
                         }}
                       >
                         {SOCIALS.map((p) => (
-                          <option key={p} value={p}>{p}</option>
+                          <option key={p} value={p}>{SOCIAL_LABELS[p] ?? p}</option>
                         ))}
                       </select>
                     ) : (
-                      <input className={field + " sm:w-40"} value={l.label} onChange={(e) => updateLink(i, { label: e.target.value })} placeholder="Label" />
+                      <input className={field + " sm:w-40"} aria-label="Link label" value={l.label} onChange={(e) => updateLink(i, { label: e.target.value })} placeholder="Label" />
                     )}
-                    <input className={field} value={l.url} onChange={(e) => updateLink(i, { url: e.target.value })} placeholder="https://…" />
+                    <input className={field} type="url" inputMode="url" autoCapitalize="none" spellCheck={false} aria-label="Link URL" value={l.url} onChange={(e) => updateLink(i, { url: e.target.value })} placeholder="https://…" />
                   </div>
                 </div>
               ))}
@@ -424,16 +487,11 @@ export default function Editor({
             </div>
           </Section>
 
-          {msg && (
-            <p className={`text-sm ${msg.kind === "ok" ? "text-brand-sky" : "text-red-400"}`}>
-              {msg.text}
-            </p>
-          )}
         </div>
 
         {/* live preview */}
         <div className="lg:sticky lg:top-24 lg:h-fit">
-          <p className="mb-3 text-center text-xs uppercase tracking-wide text-white/40">Live preview</p>
+          <p className="mb-3 text-center text-xs uppercase tracking-wide text-white/55">Live preview</p>
           <div className="mx-auto max-w-sm overflow-hidden rounded-[2.2rem] border border-white/10 shadow-2xl">
             <div className="scale-100 origin-top">
               <PublicProfile profile={preview} profileUrl={profileUrl} />

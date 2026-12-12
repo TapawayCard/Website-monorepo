@@ -14,7 +14,7 @@ function Check() {
 
 export default function Pricing() {
   return (
-    <section id="pricing" className="relative px-6 py-28">
+    <section id="pricing" data-theme="light" className="relative px-6 py-28">
       <div className="mx-auto max-w-6xl">
         <Reveal>
           <p className="eyebrow">Cards & pricing</p>

@@ -84,7 +84,8 @@ export default function Nav() {
           <button
             aria-label="Menu"
             onClick={() => setOpen((o) => !o)}
-            className="ml-1 inline-flex h-9 w-9 items-center justify-center rounded-full md:hidden"
+            aria-expanded={open}
+            className="ml-1 inline-flex h-11 w-11 items-center justify-center rounded-full md:hidden"
             style={{ border: "1px solid var(--border)" }}
           >
             <span className="flex flex-col gap-1">

@@ -58,8 +58,8 @@ export default function ForgotPasswordPage() {
       ) : (
         <form onSubmit={onSubmit} className="space-y-4">
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-white/60">Email</label>
-            <input name="email" type="email" required className={field} placeholder="you@example.com" />
+            <label htmlFor="fp-email" className="mb-1.5 block text-xs font-medium text-white/60">Email</label>
+            <input id="fp-email" name="email" type="email" autoComplete="email" inputMode="email" autoCapitalize="none" required className={field} placeholder="you@example.com" />
           </div>
 
           {error && <p className="text-sm text-red-400">{error}</p>}

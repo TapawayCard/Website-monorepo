@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Space_Grotesk, Fraunces } from "next/font/google";
 import "./globals.css";
 import { CartProvider } from "@/components/store/CartProvider";
+import MotionProvider from "@/components/ui/MotionProvider";
 
 const grotesk = Space_Grotesk({
   subsets: ["latin"],
@@ -48,7 +49,9 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${grotesk.variable} ${fraunces.variable}`}>
       <body className="font-sans antialiased">
-        <CartProvider>{children}</CartProvider>
+        <MotionProvider>
+          <CartProvider>{children}</CartProvider>
+        </MotionProvider>
       </body>
     </html>
   );

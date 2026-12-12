@@ -4,6 +4,7 @@ import { useState, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import AuthShell from "@/components/ui/AuthShell";
+import PasswordInput from "@/components/ui/PasswordInput";
 
 const field =
   "w-full rounded-2xl border border-white/15 bg-white/5 px-4 py-3 text-sm text-white outline-none transition-colors placeholder:text-white/35 focus:border-brand-sky";
@@ -56,12 +57,12 @@ function ResetPasswordForm() {
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       <div>
-        <label className="mb-1.5 block text-xs font-medium text-white/60">New password</label>
-        <input name="password" type="password" required minLength={8} className={field} placeholder="••••••••" />
+        <label htmlFor="rp-password" className="mb-1.5 block text-xs font-medium text-white/60">New password</label>
+        <PasswordInput id="rp-password" name="password" autoComplete="new-password" required minLength={8} className={field} placeholder="At least 8 characters" />
       </div>
       <div>
-        <label className="mb-1.5 block text-xs font-medium text-white/60">Confirm password</label>
-        <input name="confirm" type="password" required minLength={8} className={field} placeholder="••••••••" />
+        <label htmlFor="rp-confirm" className="mb-1.5 block text-xs font-medium text-white/60">Confirm password</label>
+        <PasswordInput id="rp-confirm" name="confirm" autoComplete="new-password" required minLength={8} className={field} placeholder="Type it again" />
       </div>
 
       {error && <p className="text-sm text-red-400">{error}</p>}

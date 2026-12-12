@@ -124,7 +124,10 @@ body {
   }
 
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-[15px] font-semibold transition-all duration-200;
+    /* No colour transition: the text inherits the page colour, which already
+       fades on theme switches - a second transition made it lag behind and
+       look disabled for a moment. */
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-[15px] font-semibold transition-[transform,border-color] duration-200;
     background: var(--surface);
     border: 1px solid var(--border);
     color: currentColor;

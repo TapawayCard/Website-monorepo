@@ -12,7 +12,7 @@ const tags: Record<string, string> = {
 
 export default function Products() {
   return (
-    <section id="cards" className="relative px-6 py-28">
+    <section id="cards" data-theme="light" className="relative px-6 py-28">
       <div className="mx-auto max-w-6xl">
         <Reveal>
           <p className="eyebrow">Product range</p>

@@ -3,7 +3,7 @@
 import { Reveal } from "./Reveal";
 
 const steps = [
-  { n: "01", title: "Choose your card", desc: "Pick the TapAwayCards card that fits you: Standard, Premium or Corporate." },
+  { n: "01", title: "Choose your card", desc: "Pick the TapAwayCards card that fits you: Classic, Business or Fully Custom." },
   { n: "02", title: "Create your profile", desc: "Sign up and build your digital profile with links, socials and a bio." },
   { n: "03", title: "Customize everything", desc: "Add your name, logo, finish and all the links you want to share." },
   { n: "04", title: "Tap & connect", desc: "Receive your card and start networking instantly, anywhere, anytime." },

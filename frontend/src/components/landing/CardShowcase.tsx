@@ -66,7 +66,7 @@ export default function CardShowcase() {
   const rightFeatures = features.filter((f) => f.side === "right");
 
   return (
-    <section ref={ref} className="relative h-[360vh]">
+    <section ref={ref} data-theme="light" className="relative h-[220vh] md:h-[360vh]">
       <div className="sticky top-0 flex h-screen items-center justify-center overflow-hidden px-6">
         <div className="pointer-events-none absolute h-[36rem] w-[36rem] rounded-full bg-brand-blue/10 blur-[130px]" />
 

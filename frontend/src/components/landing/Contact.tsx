@@ -78,20 +78,20 @@ export default function Contact() {
           <form onSubmit={onSubmit} className="glass-strong rounded-3xl p-6 sm:p-8">
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="sm:col-span-1">
-                <label className="mb-1.5 block text-xs font-medium text-muted">Name</label>
-                <input name="name" required className={field} style={{ border: "1px solid var(--glass-border)" }} placeholder="Your name" />
+                <label htmlFor="ct-name" className="mb-1.5 block text-xs font-medium text-muted">Name</label>
+                <input id="ct-name" name="name" autoComplete="name" required className={field} style={{ border: "1px solid var(--glass-border)" }} placeholder="Your name" />
               </div>
               <div className="sm:col-span-1">
-                <label className="mb-1.5 block text-xs font-medium text-muted">Phone number</label>
-                <input name="phone" className={field} style={{ border: "1px solid var(--glass-border)" }} placeholder="+91 …" />
+                <label htmlFor="ct-phone" className="mb-1.5 block text-xs font-medium text-muted">Phone number</label>
+                <input id="ct-phone" name="phone" type="tel" autoComplete="tel" inputMode="tel" className={field} style={{ border: "1px solid var(--glass-border)" }} placeholder="+91 …" />
               </div>
               <div className="sm:col-span-2">
-                <label className="mb-1.5 block text-xs font-medium text-muted">Email</label>
-                <input name="email" type="email" required className={field} style={{ border: "1px solid var(--glass-border)" }} placeholder="you@example.com" />
+                <label htmlFor="ct-email" className="mb-1.5 block text-xs font-medium text-muted">Email</label>
+                <input id="ct-email" name="email" autoComplete="email" autoCapitalize="none" type="email" required className={field} style={{ border: "1px solid var(--glass-border)" }} placeholder="you@example.com" />
               </div>
               <div className="sm:col-span-2">
-                <label className="mb-1.5 block text-xs font-medium text-muted">Message</label>
-                <textarea name="message" required rows={4} className={field} style={{ border: "1px solid var(--glass-border)" }} placeholder="How can we help?" />
+                <label htmlFor="ct-message" className="mb-1.5 block text-xs font-medium text-muted">Message</label>
+                <textarea id="ct-message" name="message" required rows={4} className={field} style={{ border: "1px solid var(--glass-border)" }} placeholder="How can we help?" />
               </div>
             </div>
 

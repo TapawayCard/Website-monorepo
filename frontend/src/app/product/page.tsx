@@ -95,8 +95,12 @@ export default function ProductPage() {
     }
   }
 
+  const [added, setAdded] = useState(false);
   function addToCart() {
     add(cfg);
+    // Visible confirmation - previously the only sign was the cart badge.
+    setAdded(true);
+    window.setTimeout(() => setAdded(false), 2500);
   }
   function buyNow() {
     add(cfg);
@@ -128,7 +132,7 @@ export default function ProductPage() {
                 />
               </div>
             </div>
-            <p className="mt-3 text-center text-xs text-white/40">
+            <p className="mt-3 text-center text-xs text-white/55">
               Preview is representative. Final card uses your selected package.
             </p>
           </div>
@@ -239,9 +243,9 @@ export default function ProductPage() {
             <div className="mt-6 flex items-center gap-4">
               <span className={label + " !mb-0"}>Quantity</span>
               <div className="flex items-center rounded-full border border-white/15">
-                <button onClick={() => setQty((q) => Math.max(1, q - 1))} className="px-3 py-1.5 text-lg text-white/70 hover:text-white">−</button>
+                <button type="button" aria-label="Decrease quantity" onClick={() => setQty((q) => Math.max(1, q - 1))} className="h-11 w-11 text-lg text-white/70 hover:text-white">−</button>
                 <span className="w-10 text-center text-sm">{qty}</span>
-                <button onClick={() => setQty((q) => Math.min(50, q + 1))} className="px-3 py-1.5 text-lg text-white/70 hover:text-white">+</button>
+                <button type="button" aria-label="Increase quantity" onClick={() => setQty((q) => Math.min(50, q + 1))} className="h-11 w-11 text-lg text-white/70 hover:text-white">+</button>
               </div>
             </div>
 
@@ -252,16 +256,25 @@ export default function ProductPage() {
                 <span className="text-2xl font-bold">{rupees(total)}</span>
               </div>
               <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-                <button onClick={addToCart} className="btn-ghost w-full !text-white">
-                  Add to cart
+                <button onClick={addToCart} className="btn-ghost w-full !text-white" aria-live="polite">
+                  {added ? "Added to cart ✓" : "Add to cart"}
                 </button>
                 <button onClick={buyNow} className="btn-primary w-full">
                   Buy now
                 </button>
               </div>
-              <p className="mt-3 text-center text-xs text-white/40">
-                Your cart is saved on this device even before you sign in.
-              </p>
+              {added ? (
+                <p className="mt-3 text-center text-xs text-white/70">
+                  Added.{" "}
+                  <Link href="/cart" className="font-semibold text-brand-sky hover:underline">
+                    View cart →
+                  </Link>
+                </p>
+              ) : (
+                <p className="mt-3 text-center text-xs text-white/55">
+                  Your cart is saved on this device even before you sign in.
+                </p>
+              )}
             </div>
           </div>
         </div>

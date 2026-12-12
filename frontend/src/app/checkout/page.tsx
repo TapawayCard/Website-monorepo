@@ -251,16 +251,16 @@ export default function CheckoutPage() {
                 <h2 className="text-sm font-semibold">Your details</h2>
                 <div className="mt-4 grid gap-4 sm:grid-cols-2">
                   <div className="sm:col-span-2">
-                    <label className={label}>Full name</label>
-                    <input required className="field" value={f.name} onChange={set("name")} placeholder="Your name" />
+                    <label htmlFor="co-name" className={label}>Full name</label>
+                    <input id="co-name" autoComplete="name" required className="field" value={f.name} onChange={set("name")} placeholder="Your name" />
                   </div>
                   <div>
-                    <label className={label}>Email</label>
-                    <input required type="email" className="field" value={f.email} onChange={set("email")} placeholder="you@email.com" />
+                    <label htmlFor="co-email" className={label}>Email</label>
+                    <input id="co-email" autoComplete="email" inputMode="email" autoCapitalize="none" required type="email" className="field" value={f.email} onChange={set("email")} placeholder="you@email.com" />
                   </div>
                   <div>
-                    <label className={label}>Phone</label>
-                    <input required className="field" value={f.phone} onChange={set("phone")} placeholder="+91 …" />
+                    <label htmlFor="co-phone" className={label}>Phone</label>
+                    <input id="co-phone" type="tel" autoComplete="tel" inputMode="tel" required className="field" value={f.phone} onChange={set("phone")} placeholder="+91 …" />
                   </div>
                 </div>
               </section>
@@ -269,28 +269,28 @@ export default function CheckoutPage() {
                 <h2 className="text-sm font-semibold">Shipping address</h2>
                 <div className="mt-4 grid gap-4 sm:grid-cols-2">
                   <div className="sm:col-span-2">
-                    <label className={label}>Address line 1</label>
-                    <input required className="field" value={f.line1} onChange={set("line1")} placeholder="House / flat, street" />
+                    <label htmlFor="co-line1" className={label}>Address line 1</label>
+                    <input id="co-line1" autoComplete="address-line1" required className="field" value={f.line1} onChange={set("line1")} placeholder="House / flat, street" />
                   </div>
                   <div className="sm:col-span-2">
-                    <label className={label}>Address line 2 (optional)</label>
-                    <input className="field" value={f.line2} onChange={set("line2")} placeholder="Area, landmark" />
+                    <label htmlFor="co-line2" className={label}>Address line 2 (optional)</label>
+                    <input id="co-line2" autoComplete="address-line2" className="field" value={f.line2} onChange={set("line2")} placeholder="Area, landmark" />
                   </div>
                   <div>
-                    <label className={label}>City</label>
-                    <input required className="field" value={f.city} onChange={set("city")} />
+                    <label htmlFor="co-city" className={label}>City</label>
+                    <input id="co-city" autoComplete="address-level2" required className="field" value={f.city} onChange={set("city")} />
                   </div>
                   <div>
-                    <label className={label}>State</label>
-                    <input required className="field" value={f.state} onChange={set("state")} />
+                    <label htmlFor="co-state" className={label}>State</label>
+                    <input id="co-state" autoComplete="address-level1" required className="field" value={f.state} onChange={set("state")} />
                   </div>
                   <div>
-                    <label className={label}>PIN code</label>
-                    <input required className="field" value={f.pincode} onChange={set("pincode")} />
+                    <label htmlFor="co-pincode" className={label}>PIN code</label>
+                    <input id="co-pincode" autoComplete="postal-code" inputMode="numeric" required className="field" value={f.pincode} onChange={set("pincode")} />
                   </div>
                   <div>
-                    <label className={label}>Country</label>
-                    <input required className="field" value={f.country} onChange={set("country")} />
+                    <label htmlFor="co-country" className={label}>Country</label>
+                    <input id="co-country" autoComplete="country-name" required className="field" value={f.country} onChange={set("country")} />
                   </div>
                 </div>
               </section>

@@ -1,47 +1,55 @@
 "use client";
 
-import {
-  motion,
-  useScroll,
-  useTransform,
-  useMotionValueEvent,
-} from "framer-motion";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 /*
   Scroll-driven theme engine.
-  The page opens dark (hero), eases into a warm light for the middle
-  sections, then returns to dark for the footer. Colours interpolate
-  continuously; the surface token set is swapped with a data-light flag.
+  The page opens dark (hero), switches to a warm light for the showcase,
+  card range and pricing, then returns to dark for the rest.
+
+  Sections opt into the light theme with data-theme="light". The theme flips
+  when such a section crosses the middle of the viewport, and background,
+  text and surface tokens all change together with one short fade. (It used
+  to interpolate colours across a long stretch of scroll, which left whole
+  sections - pricing included - in a grey-on-grey state that was hard to read.)
 */
 export default function Experience({ children }: { children: ReactNode }) {
-  const { scrollYProgress } = useScroll();
   const [light, setLight] = useState(false);
 
-  const backgroundColor = useTransform(
-    scrollYProgress,
-    [0, 0.2, 0.34, 0.66, 0.82, 1],
-    ["#0a1122", "#0b1428", "#f4f1e8", "#f0ebdd", "#0b1428", "#0a1122"]
-  );
-
-  const color = useTransform(
-    scrollYProgress,
-    [0, 0.26, 0.36, 0.7, 0.8, 1],
-    ["#e9eef7", "#e9eef7", "#111a2b", "#111a2b", "#e9eef7", "#e9eef7"]
-  );
-
-  useMotionValueEvent(scrollYProgress, "change", (v) => {
-    const isLight = v > 0.33 && v < 0.74;
-    if (isLight !== light) setLight(isLight);
-  });
+  useEffect(() => {
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const mid = window.innerHeight / 2;
+      const isLight = [...document.querySelectorAll<HTMLElement>('[data-theme="light"]')].some((el) => {
+        const r = el.getBoundingClientRect();
+        return r.top <= mid && r.bottom >= mid;
+      });
+      setLight(isLight);
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, []);
 
   return (
-    <motion.main
+    <main
       data-light={light}
-      style={{ backgroundColor, color }}
-      className="relative min-h-screen w-full overflow-x-clip"
+      style={{
+        backgroundColor: light ? "#f4f1e8" : "#0a1122",
+        color: light ? "#111a2b" : "#e9eef7",
+      }}
+      className="relative min-h-screen w-full overflow-x-clip transition-colors duration-500 ease-out motion-reduce:transition-none"
     >
       {children}
-    </motion.main>
+    </main>
   );
 }

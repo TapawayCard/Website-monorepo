@@ -277,14 +277,14 @@ export default function PublicProfile({
 
           {/* quick actions */}
           {quickActions.length > 0 && (
-            <div className="mt-4 grid grid-cols-4 gap-3">
-              {quickActions.slice(0, 4).map((a) => (
+            <div className="mt-4 flex flex-wrap justify-center gap-3">
+              {quickActions.map((a) => (
                 <a
                   key={a.label}
                   href={a.href}
                   target={a.href.startsWith("http") ? "_blank" : undefined}
                   rel="noreferrer"
-                  className="glass-strong flex flex-col items-center gap-1.5 rounded-2xl py-3 text-xs text-white/80 transition-transform hover:-translate-y-0.5"
+                  className="glass-strong flex w-[calc(25%-0.6rem)] min-w-[4.5rem] flex-col items-center gap-1.5 rounded-2xl py-3 text-xs text-white/85 transition-transform hover:-translate-y-0.5 motion-reduce:transition-none"
                 >
                   <a.icon className="h-5 w-5" style={{ color: accent }} />
                   {a.label}
@@ -332,7 +332,7 @@ export default function PublicProfile({
                   >
                     <Icon className="h-5 w-5" style={{ color: accent }} />
                     <span className="flex-1">{l.label}</span>
-                    <span className="text-white/40">↗</span>
+                    <span className="text-white/55" aria-hidden>↗</span>
                   </a>
                 );
               })}
@@ -351,7 +351,7 @@ export default function PublicProfile({
             <a href="/" className="opacity-70 transition-opacity hover:opacity-100">
               <Logo className="text-white" />
             </a>
-            <p className="text-xs text-white/40">Get your own card at tapawaycard.com</p>
+            <p className="text-xs text-white/55">Get your own card at tapawaycard.com</p>
           </div>
         </motion.div>
       </div>

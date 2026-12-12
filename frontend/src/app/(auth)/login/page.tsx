@@ -4,6 +4,7 @@ import { useState, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import AuthShell from "@/components/ui/AuthShell";
+import PasswordInput from "@/components/ui/PasswordInput";
 
 // Only allow same-site paths as the post-login destination, so a crafted
 // "/login?next=https://evil.example" link can't bounce users off-site.
@@ -57,17 +58,17 @@ function LoginForm() {
         </p>
       )}
       <div>
-        <label className="mb-1.5 block text-xs font-medium text-white/60">Email</label>
-        <input name="email" type="email" required className={field} placeholder="you@example.com" />
+        <label htmlFor="login-email" className="mb-1.5 block text-xs font-medium text-white/60">Email</label>
+        <input id="login-email" name="email" type="email" autoComplete="email" inputMode="email" autoCapitalize="none" required className={field} placeholder="you@example.com" />
       </div>
       <div>
         <div className="mb-1.5 flex items-center justify-between">
-          <label className="block text-xs font-medium text-white/60">Password</label>
-          <Link href="/forgot-password" className="text-xs font-medium text-brand-sky hover:underline">
+          <label htmlFor="login-password" className="block text-xs font-medium text-white/60">Password</label>
+          <Link href="/forgot-password" className="-my-2 py-2 text-xs font-medium text-brand-sky hover:underline">
             Forgot password?
           </Link>
         </div>
-        <input name="password" type="password" required className={field} placeholder="••••••••" />
+        <PasswordInput id="login-password" name="password" autoComplete="current-password" required className={field} placeholder="••••••••" />
       </div>
 
       {error && <p className="text-sm text-red-400">{error}</p>}
